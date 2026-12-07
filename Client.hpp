@@ -3,13 +3,16 @@
 
 #include <string>
 
+/* 
+サーバがクライアントの通信
+*/
 class Client
 {
 	private:
 		int	_fd;
 		int _id;
-		std::string _recvBuffer;
-		std::string _sendBuffer;
+		std::string _recvBuffer; // このClientから受信したデータ
+		std::string _sendBuffer; // このClientへ送信する予定のデータ
 	
 	public:
 		Client(int fd, int id);

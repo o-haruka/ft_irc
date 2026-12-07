@@ -11,11 +11,38 @@
 #include <sys/socket.h>
 #include <netinet/in.h>
 
-// for debugging
+// for debuggin
 #include <bitset>
+#include <iomanip>
 
 #include <signal.h>
 extern volatile sig_atomic_t g_running;
+
+
+
+// ====== COLOR CODE
+// Reset
+#define RESET       "\033[0m"
+
+// Regular colors
+#define BLACK       "\033[30m"
+#define RED         "\033[31m"
+#define GREEN       "\033[32m"
+#define YELLOW      "\033[33m"
+#define BLUE        "\033[34m"
+#define MAGENTA     "\033[35m"
+#define CYAN        "\033[36m"
+#define WHITE       "\033[37m"
+#define GRAY        "\033[90m"
+
+// Bold colors
+#define BOLD_RED     "\033[1;31m"
+#define BOLD_GREEN   "\033[1;32m"
+#define BOLD_YELLOW  "\033[1;33m"
+#define BOLD_BLUE    "\033[1;34m"
+#define BOLD_MAGENTA "\033[1;35m"
+#define BOLD_CYAN    "\033[1;36m"
+#define BOLD_WHITE   "\033[1;37m"
 
 // ============================================================
 // 1. Constructor / Destructor
@@ -64,7 +91,6 @@ void Server::createSocket()
         throw std::runtime_error("socket failed");
 }
 
-// 課題要件ではこっちを使う？
 // void Server::setNonBlocking(int fd)
 // {
 //     if (fcntl(fd, F_SETFL, O_NONBLOCK) == -1)
@@ -83,6 +109,9 @@ void Server::createSocket()
  * 低レイヤプログラミングでも頻繁に用いられる。
  */
 
+// I/O処理によってプログラムの実行が停止し続けることを防ぐ仕組み。
+
+
 void Server::setNonBlocking(int fd)
 {
 	// Read カーネルが保持している現在のfile status flagを取得
@@ -91,7 +120,9 @@ void Server::setNonBlocking(int fd)
 	if (flags == -1)
 		throw std::runtime_error("fcntl F_GETFL failed");
 
-	std::cout << "[Before] " << flags
+
+	std::cout << BOLD_GREEN << "== SET NON-BLOCKING ==" << RESET << std::endl;
+	std::cout << "[Before] " << std::setw(5) << flags
 			  << " : " << std::bitset<16>(flags)
 			  << std::endl;
 
@@ -99,7 +130,7 @@ void Server::setNonBlocking(int fd)
 	flags = flags | O_NONBLOCK;
 	// flags |= O_NONBLOCKと書いてもよい
 
-	std::cout << "[Modify] " << flags
+	std::cout << "[Modify] " << std::setw(5) << flags
 			  << " : " << std::bitset<16>(flags)
 			  << std::endl;
 
@@ -112,7 +143,7 @@ void Server::setNonBlocking(int fd)
 	if (actual == -1)
 		throw std::runtime_error("fcntl F_GETFL failed");
 
-	std::cout << "[After] " << actual
+	std::cout << "[After]  " << std::setw(5) << actual
 			  << " : " << std::bitset<16>(actual)
 			  << std::endl;
 }
@@ -205,30 +236,63 @@ POLLHUP	16	00010000
 POLLNVAL	32	00100000
 */
 
-void Server::updatePollEvents()
+/*
+1. すべてのfdに対してPOLLINを設定
+2. Listening socketであればそれ以上何もしない
+3. Client socketで未送信データがあればPOLLOUTを追加
+*/
+
+void Server::setPollEvents()
 {
     for (std::size_t i = 0; i < _pollFds.size(); ++i)
     {
         _pollFds[i].events = POLLIN;
 
+		// _pollFds[i]番目に登録されているfd番号を入れる
         int fd = _pollFds[i].fd;
 
+		// もしサーバsocketだったら何も変更しない
         if (fd == _listenFd)
             continue;
 
+		// key : ファイルディスクリプタ
+		// value: Clientオブジェクト
         std::map<int, Client>::iterator it;
 
         it = _clients.find(fd);
 
-        if (it != _clients.end()
-            && !it->second.getSendBuffer().empty())
-        {
-            _pollFds[i].events |= POLLOUT;
-        }
+	
+		if (it != _clients.end())
+		{
+			Client &client = it->second;
+			bool isEmpty = client.getSendBuffer().empty();
+
+			if (!isEmpty)
+			{
+				_pollFds[i].events |= POLLOUT;
+			}
+		}
+
+		// fdに対してクライアントが存在するか？
+		// Clientのオブジェクトの中身の送信バッファは空ではないか？
+        // if (it != _clients.end()
+        //     && !it->second.getSendBuffer().empty())
+        // {
+        //     _pollFds[i].events |= POLLOUT;
+        // }
     }
 }
 
-void Server::waitForEvents()
+/*
+どこから操作するか -> &_pollFds[0]
+どこまで操作するか -> _pollfds.size()
+
+fds[i].fdを確認
+fds[i].eventsを参照
+fds[i].reventsに結果を書き込む
+
+*/
+void Server::executePollAndSetRevents()
 {
 	int ready = poll(
 		&_pollFds[0],
@@ -251,23 +315,24 @@ void Server::handleListenEvents(short revents)
 
 void Server::handleClientEvent(int fd, short revents)
 {
+	// 致命的な異常を優先して処理する
 	if (revents & (POLLERR | POLLNVAL))
 	{
 		removeClient(fd);
 		return ;
 	}
 
-	// Receive
+	// 未読データの受信を切断処理よりも優先する
 	if (revents & POLLIN)
 		receiveData(fd);
 	else if (revents & POLLHUP)
 		removeClient(fd);
 
-	// Check whether the client still exists
+	// 処理によって変化したClientの状態を再確認する
 	if (_clients.find(fd) == _clients.end())
 		return ;
 
-	// Send
+	// Clientが存在していれば送信処理を行う
 	if (revents & POLLOUT)
 		sendData(fd);
 
@@ -280,6 +345,7 @@ static void debugPollEvent(int fd, short revents)
 
 	if (revents != 0)
 	{
+		std::cout << BOLD_GREEN << "=== POLLイベントの確認===" << RESET << std::endl;
 		std::cout << "[poll] fd: " << fd;
 
 		if (revents & POLLIN)
@@ -302,7 +368,8 @@ static void debugPollEvent(int fd, short revents)
 
 }
 
-void Server::processPollEvents()
+// 監視結果を読み取り、各ソケットにたいして　必要な処理を振り分ける
+void Server::processRevents()
 {
 	std::size_t i = 0;
 
@@ -323,7 +390,9 @@ void Server::processPollEvents()
 		else
 		{
 			handleClientEvent(fd, revents);
-			// Check whether the client still exists
+			// clientが見つからなかった場合、deleteClientされているため、
+			// iのポインタは次の処理対象をすでにさしている。
+			// continueによって++iを実行しない
 			if (_clients.find(fd) == _clients.end())
 				continue;
 		}
@@ -335,13 +404,12 @@ void Server::run()
 {
 	while (g_running)
 	{
-		updatePollEvents();
-		waitForEvents();
+		setPollEvents();
+		executePollAndSetRevents();
 
 		if (!g_running)
 			break;
-
-		processPollEvents();
+		processRevents();
 	}
 }
 
@@ -351,38 +419,74 @@ void Server::run()
 // 4. Client Connection
 // ============================================================
 
-void Server::acceptClient()
-{
-    struct sockaddr_in addr;
-    socklen_t len = sizeof(addr);
 
+static void debugSocketBuffer(int fd)
+{
+	int sndbuf = 0;
+	int rcvbuf = 0;
+	socklen_t len = sizeof(int);
+
+	if (getsockopt(fd, SOL_SOCKET, SO_SNDBUF,
+					&sndbuf, &len) == -1)
+	{
+		std::cerr << "getsockopt SO_SNDBUF failed" << std::endl;
+		return ;
+	}
+	len = sizeof(int);
+
+    if (getsockopt(fd, SOL_SOCKET, SO_RCVBUF,
+                   &rcvbuf, &len) == -1)
+    {
+        std::cerr << "getsockopt SO_RCVBUF failed" << std::endl;
+        return;
+    }
+
+	std::cout << BOLD_GREEN << "=== カーネルの送受信バッファ容量を確認 ===" << RESET << std::endl;
+
+	std::cout << "[Socket buffer] fd: " << fd << std::endl;
+	std::cout << " SO_SNDBUF: " << sndbuf << " bytes" << std::endl;
+	std::cout << " SO_RCVBUF: " << rcvbuf << " bytes" << std::endl;
+}
+
+int Server::acceptConnection()
+{
+	struct sockaddr_in addr;
+	socklen_t len = sizeof(addr);
     int fd = accept(
         _listenFd,
         reinterpret_cast<struct sockaddr *>(&addr),
-        &len
-    );
+        &len);
+	return (fd);
+}
 
-    if (fd == -1)
-        return;
+void Server::registerClient(int fd)
+{
+	Client client(fd, _nextId);
+
+	std::pair<int, Client> entry(fd, client);
+
+	_clients.insert(entry);
+
+	++_nextId;
+}
+
+void Server::acceptClient()
+{	
+	int fd = acceptConnection();
+	if (fd == -1)
+		return;
+	
+	// DEBUG: Kernel socket buffer
+	debugSocketBuffer(fd);
 
     try
     {
         // 1. Set non-blocking mode
         setNonBlocking(fd);
-
-        // 2. Register client
-        _clients.insert(
-            std::make_pair(fd, Client(fd, _nextId))
-        );
-
+		// 2. 新しいクライアントの登録
+		registerClient(fd);
         // 3. Register client socket in poll
-        struct pollfd pfd;
-
-        pfd.fd = fd;
-        pfd.events = POLLIN;
-        pfd.revents = 0;
-
-        _pollFds.push_back(pfd);
+		registerPollfd(fd);
     }
     catch (...)
     {
@@ -391,14 +495,14 @@ void Server::acceptClient()
         throw;
     }
 
-    // 4. Notify other clients
+
+	// あとでrefactoring...
+	// 4. Notify other clients
     std::ostringstream oss;
 
     oss << "server: client "
-        << _nextId
+        << _clients.find(fd)->second.getId()
         << " just arrived\n";
-
-    ++_nextId;
 
     broadcast(fd, oss.str());
 }
@@ -407,10 +511,12 @@ void Server::acceptClient()
 // 5. Receive Data
 // ============================================================
 
+// サーバがクライアントから送られてきたデータを受信する
 void Server::receiveData(int fd)
 {
     char buffer[4096];
 
+	// クライアントから届いたデータを取得
     ssize_t bytes = recv(
         fd,
         buffer,
@@ -424,12 +530,17 @@ void Server::receiveData(int fd)
         return;
     }
 
-    Client &client = _clients.find(fd)->second;
+	// fdからmapの要素を探す
+	std::map<int, Client>::iterator it;
+	it = _clients.find(fd);
 
-    // Append received bytes
-    client.getRecvBuffer().append(buffer, bytes);
+	// map内部のClientオブジェクトへの参照を取得する
+	Client &client = it->second;
 
-    // Extract complete messages
+	// Client内部の受信バッファへ、受信したデータを追加する
+	client.getRecvBuffer().append(buffer, bytes);
+
+    // 完全なメッセージを抽出して処理する
     processMessages(fd);
 }
 
@@ -451,7 +562,6 @@ void Server::processMessages(int fd)
 
         // Add client ID
         std::ostringstream oss;
-
         oss << "client "
             << client.getId()
             << ": "
@@ -466,6 +576,8 @@ void Server::processMessages(int fd)
 // 6. Send Data
 // ============================================================
 
+// 指定されたクライアントを覗く、全てのクライアントの送信バッファにメッセージを追加する機能
+// IRC protocolのとき要変更
 void Server::broadcast(
     int authorFd,
     const std::string &message)
@@ -481,7 +593,7 @@ void Server::broadcast(
         it->second.getSendBuffer().append(message);
     }
 }
-
+// int fdは送る先のfd
 void Server::sendData(int fd)
 {
     Client &client = _clients.find(fd)->second;
@@ -512,6 +624,19 @@ void Server::sendData(int fd)
 // 7. Client Disconnection
 // ============================================================
 
+
+void Server::unregisterPollfd(int fd)
+{
+    for (std::size_t i = 0; i < _pollFds.size(); ++i)
+    {
+        if (_pollFds[i].fd == fd)
+        {
+            _pollFds.erase(_pollFds.begin() + i);
+            break;
+        }
+    }	
+}
+// 削除対象のClientのリソースの解放と削除
 void Server::removeClient(int fd)
 {
     std::map<int, Client>::iterator it;
@@ -520,24 +645,17 @@ void Server::removeClient(int fd)
 
     if (it == _clients.end())
         return;
-
+	
+		// 切断通知するときにidが必要
     int id = it->second.getId();
 
     // 1. Close socket
     close(fd);
-
     // 2. Remove client
     _clients.erase(it);
-
     // 3. Remove socket from poll
-    for (std::size_t i = 0; i < _pollFds.size(); ++i)
-    {
-        if (_pollFds[i].fd == fd)
-        {
-            _pollFds.erase(_pollFds.begin() + i);
-            break;
-        }
-    }
+	unregisterPollfd(fd);
+
 
     // 4. Notify other clients
     std::ostringstream oss;
