@@ -9,7 +9,8 @@
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/socket.h>
-#include <netinet/in.h>
+#include <netinet/in.h> // sockaddr_in, INADDR_ANY, uint16_t, htons(), htol()
+#include <arpa/inet.h> // htons()
 
 // for debuggin
 #include <bitset>

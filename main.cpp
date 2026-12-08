@@ -9,20 +9,41 @@
 
 volatile sig_atomic_t g_running = 1;
 
+/*
+方針）
+- ASCIIの数字のみを許容する
+- 空白や符号は許容しない
+- 1〜65535の範囲のみを許容する
+
+手順：
+1. 字句検証 -> 数字だけで構成されているか？
+find_first_not_of()
+
+2. 数値変換 -> int型として表現可能か？
+stringstream/fail()
+
+3. semanticな検証 -> ポート番号として有効な範囲か？
+1 <= port <= 65535
+
+*/
 
 static int checkPort(const char *arg)
 {
 	int port;
-	std::stringstream ss(arg);
-	
+	std::string str(arg);
+
+	if (str.empty() || str.find_first_not_of("0123456789") != std::string::npos)
+		throw std::invalid_argument("Invalid port format");
+
+	std::stringstream ss(str);
 	ss >> port;
 
-	if (ss.fail() || !ss.eof())
+	if (ss.fail() ||!ss.eof())
 		throw std::invalid_argument("Invalid port format");
 	if (port < 1 || port > 65535)
 		throw std::out_of_range("Invalid port range");
-
-	return port;
+	
+	return (port);
 }
 
 static std::string checkPassword(const std::string &password)
@@ -54,7 +75,7 @@ int main(int argc, char **argv)
 	// 引数チェック
 	if (argc != 3)
 	{
-		std::cerr << "Usage: ./mini_serv <port> <password>"
+		std::cerr << "Usage: ./ircserv <port> <password>"
 				  << std::endl;
 		return 1;
 	}
