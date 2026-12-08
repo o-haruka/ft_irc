@@ -27,7 +27,7 @@ stringstream/fail()
 
 */
 
-static int checkPort(const char *arg)
+static uint16_t checkPort(const char *arg)
 {
 	int port;
 	std::string str(arg);
@@ -43,7 +43,7 @@ static int checkPort(const char *arg)
 	if (port < 1 || port > 65535)
 		throw std::out_of_range("Invalid port range");
 	
-	return (port);
+	return static_cast<uint16_t>(port);
 }
 
 static std::string checkPassword(const std::string &password)
@@ -82,7 +82,7 @@ int main(int argc, char **argv)
 
 	try
 	{
-		int port = checkPort(argv[1]);
+		uint16_t port = checkPort(argv[1]);
 		std::string password = checkPassword(argv[2]);
 		setSignal();
 		Server server(port, password);

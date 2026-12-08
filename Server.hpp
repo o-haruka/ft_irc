@@ -8,6 +8,8 @@
 #include <string>
 #include <poll.h>
 
+#include <stdint.h> // uint16_t
+
 class Server
 {
 	private:
@@ -22,12 +24,12 @@ class Server
 
 
 		// Socket 初期化
-		void initSocket(int port);
+		void initSocket(uint16_t port);
 
 		// Socket初期化のヘルパ関数
 		void createSocket();
 		void setReuseAddr();
-		void bindSocket(int port);
+		void bindSocket(uint16_t port);
 		void listenSocket();
 
 		// common socket operations 
@@ -64,7 +66,7 @@ class Server
 
 
 	public:
-		Server(int port, std::string password);
+		Server(uint16_t port, std::string password);
 		~Server();
 
 		void run();

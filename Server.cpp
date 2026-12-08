@@ -51,7 +51,7 @@ extern volatile sig_atomic_t g_running;
 
 
 // errorの場合デストラクタが走らないのでここで_listenfdのcloseをする必要あり
-Server::Server(int port, std::string password) :
+Server::Server(uint16_t port, std::string password) :
 		_listenFd(-1),
 		_nextId(0),
 		_password(password)
@@ -160,7 +160,7 @@ void Server::setReuseAddr()
     }
 }
 
-void Server::bindSocket(int port)
+void Server::bindSocket(uint16_t port)
 {
     struct sockaddr_in addr;
     std::memset(&addr, 0, sizeof(addr));
@@ -197,7 +197,7 @@ void Server::registerPollfd(int fd)
     _pollFds.push_back(pfd);
 }
 
-void Server::initSocket(int port)
+void Server::initSocket(uint16_t port)
 {
     // 1. Create socket
 	createSocket();
