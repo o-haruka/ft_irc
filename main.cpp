@@ -46,8 +46,16 @@ static uint16_t checkPort(const char *arg)
 	return static_cast<uint16_t>(port);
 }
 
+/*
+パスワードの長さについて
+理論上の最大長は、
+512 - 4 - 1 - 2 = 505
+*/
+
 static std::string checkPassword(const std::string &password)
 {
+	// TODO: IRCプロトコルの仕様と、リファレンスIRCクライアントの挙動を確認し、
+	// パスワードの許容文字と最大バイト数を決めること。
 	if (password.empty())
 		throw std::invalid_argument("Invalid password");
 

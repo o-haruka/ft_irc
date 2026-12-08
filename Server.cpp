@@ -51,7 +51,7 @@ extern volatile sig_atomic_t g_running;
 
 
 // errorの場合デストラクタが走らないのでここで_listenfdのcloseをする必要あり
-Server::Server(uint16_t port, std::string password) :
+Server::Server(uint16_t port, const std::string &password) :
 		_listenFd(-1),
 		_nextId(0),
 		_password(password)

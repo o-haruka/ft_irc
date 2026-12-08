@@ -66,7 +66,7 @@ class Server
 
 
 	public:
-		Server(uint16_t port, std::string password);
+		Server(uint16_t port, const std::string &password);
 		~Server();
 
 		void run();
