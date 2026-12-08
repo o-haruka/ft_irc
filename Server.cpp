@@ -92,11 +92,11 @@ void Server::createSocket()
         throw std::runtime_error("socket failed");
 }
 
-// void Server::setNonBlocking(int fd)
-// {
-//     if (fcntl(fd, F_SETFL, O_NONBLOCK) == -1)
-//         throw std::runtime_error("fcntl failed");
-// }
+void Server::setNonBlocking(int fd)
+{
+    if (fcntl(fd, F_SETFL, O_NONBLOCK) == -1)
+        throw std::runtime_error("fcntl failed");
+}
 // これだと既存の設定されているフラグが解除される。ircでは副作用はないが。
 
 /*
@@ -113,41 +113,41 @@ void Server::createSocket()
 // I/O処理によってプログラムの実行が停止し続けることを防ぐ仕組み。
 
 
-void Server::setNonBlocking(int fd)
-{
-	// Read カーネルが保持している現在のfile status flagを取得
-	int flags = fcntl(fd, F_GETFL);
+// void Server::setNonBlocking(int fd)
+// {
+// 	// Read カーネルが保持している現在のfile status flagを取得
+// 	int flags = fcntl(fd, F_GETFL);
 
-	if (flags == -1)
-		throw std::runtime_error("fcntl F_GETFL failed");
+// 	if (flags == -1)
+// 		throw std::runtime_error("fcntl F_GETFL failed");
 
 
-	std::cout << BOLD_GREEN << "== SET NON-BLOCKING ==" << RESET << std::endl;
-	std::cout << "[Before] " << std::setw(5) << flags
-			  << " : " << std::bitset<16>(flags)
-			  << std::endl;
+// 	std::cout << BOLD_GREEN << "== SET NON-BLOCKING ==" << RESET << std::endl;
+// 	std::cout << "[Before] " << std::setw(5) << flags
+// 			  << " : " << std::bitset<16>(flags)
+// 			  << std::endl;
 
-	// modify ユーザ空間でフラグを変更する
-	flags = flags | O_NONBLOCK;
-	// flags |= O_NONBLOCKと書いてもよい
+// 	// modify ユーザ空間でフラグを変更する
+// 	flags = flags | O_NONBLOCK;
+// 	// flags |= O_NONBLOCKと書いてもよい
 
-	std::cout << "[Modify] " << std::setw(5) << flags
-			  << " : " << std::bitset<16>(flags)
-			  << std::endl;
+// 	std::cout << "[Modify] " << std::setw(5) << flags
+// 			  << " : " << std::bitset<16>(flags)
+// 			  << std::endl;
 
-	// write 変更後のフラグをカーネルに書き戻す
-	if (fcntl(fd, F_SETFL, flags) == -1)
-		throw std::runtime_error("fcntl F_SETFL failed");
+// 	// write 変更後のフラグをカーネルに書き戻す
+// 	if (fcntl(fd, F_SETFL, flags) == -1)
+// 		throw std::runtime_error("fcntl F_SETFL failed");
 	
-	// verify
-	int actual = fcntl(fd, F_GETFL);
-	if (actual == -1)
-		throw std::runtime_error("fcntl F_GETFL failed");
+// 	// verify
+// 	int actual = fcntl(fd, F_GETFL);
+// 	if (actual == -1)
+// 		throw std::runtime_error("fcntl F_GETFL failed");
 
-	std::cout << "[After]  " << std::setw(5) << actual
-			  << " : " << std::bitset<16>(actual)
-			  << std::endl;
-}
+// 	std::cout << "[After]  " << std::setw(5) << actual
+// 			  << " : " << std::bitset<16>(actual)
+// 			  << std::endl;
+// }
 
 void Server::setReuseAddr()
 {
@@ -166,7 +166,7 @@ void Server::bindSocket(uint16_t port)
     std::memset(&addr, 0, sizeof(addr));
 
     addr.sin_family = AF_INET;
-    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
     addr.sin_port = htons(port);
 
 	if (bind(_listenFd,
