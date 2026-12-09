@@ -1,6 +1,7 @@
 
 
 #include "Server.hpp"
+#include "Message.hpp"
 
 #include <iostream>
 #include <sstream>
@@ -339,35 +340,35 @@ void Server::handleClientEvent(int fd, short revents)
 
 }
 
-static void debugPollEvent(int fd, short revents)
-{
-	if (revents == 0)
-		return ;
+// static void debugPollEvent(int fd, short revents)
+// {
+// 	if (revents == 0)
+// 		return ;
 
-	if (revents != 0)
-	{
-		std::cout << BOLD_GREEN << "=== POLLイベントの確認===" << RESET << std::endl;
-		std::cout << "[poll] fd: " << fd;
+// 	if (revents != 0)
+// 	{
+// 		std::cout << BOLD_GREEN << "=== POLLイベントの確認===" << RESET << std::endl;
+// 		std::cout << "[poll] fd: " << fd;
 
-		if (revents & POLLIN)
-			std::cout << " | POLLIN";
+// 		if (revents & POLLIN)
+// 			std::cout << " | POLLIN";
 
-		if (revents & POLLOUT)
-			std::cout << " | POLLOUT";
+// 		if (revents & POLLOUT)
+// 			std::cout << " | POLLOUT";
 
-		if (revents & POLLHUP)
-			std::cout << " | POLLHUP";
+// 		if (revents & POLLHUP)
+// 			std::cout << " | POLLHUP";
 
-		if (revents & POLLERR)
-			std::cout << " | POLLERR";
+// 		if (revents & POLLERR)
+// 			std::cout << " | POLLERR";
 
-		if (revents & POLLNVAL)
-			std::cout << " | POLLNVAL";
+// 		if (revents & POLLNVAL)
+// 			std::cout << " | POLLNVAL";
 
-		std::cout << std::endl;
-	}
+// 		std::cout << std::endl;
+// 	}
 
-}
+// }
 
 // 監視結果を読み取り、各ソケットにたいして　必要な処理を振り分ける
 void Server::processRevents()
@@ -380,7 +381,9 @@ void Server::processRevents()
 		short revents = _pollFds[i].revents;
 
 		// DEBUG START
+        #ifdef DEBUG
 		debugPollEvent(fd, revents);
+        #endif
 
 		// Listening socket
 		if (fd == _listenFd)
@@ -449,31 +452,52 @@ static void debugSocketBuffer(int fd)
 	std::cout << " SO_RCVBUF: " << rcvbuf << " bytes" << std::endl;
 }
 
-int Server::acceptConnection()
+// int Server::acceptConnection()
+// {
+// 	struct sockaddr_in addr;
+// 	socklen_t len = sizeof(addr);
+//     int fd = accept(
+//         _listenFd,
+//         reinterpret_cast<struct sockaddr *>(&addr),
+//         &len);
+// 	return (fd);
+// }
+
+// void Server::registerClient(int fd)
+// {
+// 	Client client(fd, _nextId);
+
+// 	std::pair<int, Client> entry(fd, client);
+
+// 	_clients.insert(entry);
+
+// 	++_nextId;
+// }
+
+void Server::registerClient(int fd, const struct sockaddr_in &addr)
 {
+     //IPアドレス文字列を作って Client に渡す
+    char ip[INET_ADDRSTRLEN];
+    const char* ip_str = inet_ntop(AF_INET, &addr.sin_addr, ip, sizeof(ip));
+    std::string hostname = (ip_str ? ip_str : "unknown");
+
+	Client client(fd, hostname);
+
+	std::pair<int, Client> entry(fd, client);
+
+	_clients.insert(entry);
+}
+
+void Server::acceptClient()
+{	
+
 	struct sockaddr_in addr;
 	socklen_t len = sizeof(addr);
     int fd = accept(
         _listenFd,
         reinterpret_cast<struct sockaddr *>(&addr),
         &len);
-	return (fd);
-}
-
-void Server::registerClient(int fd)
-{
-	Client client(fd, _nextId);
-
-	std::pair<int, Client> entry(fd, client);
-
-	_clients.insert(entry);
-
-	++_nextId;
-}
-
-void Server::acceptClient()
-{	
-	int fd = acceptConnection();
+	// int fd = acceptConnection();
 	if (fd == -1)
 		return;
 	
@@ -485,7 +509,7 @@ void Server::acceptClient()
         // 1. Set non-blocking mode
         setNonBlocking(fd);
 		// 2. 新しいクライアントの登録
-		registerClient(fd);
+		registerClient(fd, addr);
         // 3. Register client socket in poll
 		registerPollfd(fd);
     }
@@ -499,13 +523,13 @@ void Server::acceptClient()
 
 	// あとでrefactoring...
 	// 4. Notify other clients
-    std::ostringstream oss;
+    // std::ostringstream oss;
 
-    oss << "server: client "
-        << _clients.find(fd)->second.getId()
-        << " just arrived\n";
+    // oss << "server: client "
+    //     << _clients.find(fd)->second.getId()
+    //     << " just arrived\n";
 
-    broadcast(fd, oss.str());
+    // broadcast(fd, oss.str());
 }
 
 // ============================================================
@@ -545,6 +569,36 @@ void Server::receiveData(int fd)
     processMessages(fd);
 }
 
+static void debugMessage(const Message &msg)
+{
+    // Normalize command
+    // const std::string command = normalizeCommand(msg.getCommand());
+
+	std::cout << "========== Message ==========" << std::endl;
+
+	std::cout << "Prefix: "
+				<< msg.getPrefix() << std::endl;
+
+	std::cout << "Command: "
+				<< msg.getCommand() << std::endl;
+
+	const std::vector<std::string> &params = msg.getParams();
+
+	for (std::size_t i = 0; i < params.size(); ++i)
+	{
+		std::cout << "Params[" << i << "]: ";
+
+		// if (command == "PASS")
+		// 	std::cout << "********";
+		// else
+		// 	std::cout << params[i];
+        std::cout << params[i];
+
+		std::cout << std::endl;
+	}
+}
+
+
 void Server::processMessages(int fd)
 {
     Client &client = _clients.find(fd)->second;
@@ -561,15 +615,21 @@ void Server::processMessages(int fd)
         // Remove extracted message
         buffer.erase(0, pos + 1);
 
-        // Add client ID
-        std::ostringstream oss;
-        oss << "client "
-            << client.getId()
-            << ": "
-            << message;
+        Message msg(message);
 
-        // Queue message for other clients
-        broadcast(fd, oss.str());
+
+        
+		debugMessage(msg);
+		
+        // // Add client ID
+        // std::ostringstream oss;
+        // oss << "client "
+        //     << client.getId()
+        //     << ": "
+        //     << message;
+
+        // // Queue message for other clients
+        // broadcast(fd, oss.str());
     }
 }
 
@@ -579,21 +639,21 @@ void Server::processMessages(int fd)
 
 // 指定されたクライアントを覗く、全てのクライアントの送信バッファにメッセージを追加する機能
 // IRC protocolのとき要変更
-void Server::broadcast(
-    int authorFd,
-    const std::string &message)
-{
-    std::map<int, Client>::iterator it;
+// void Server::broadcast(
+//     int authorFd,
+//     const std::string &message)
+// {
+//     std::map<int, Client>::iterator it;
 
-    for (it = _clients.begin();
-         it != _clients.end(); ++it)
-    {
-        if (it->first == authorFd)
-            continue;
+//     for (it = _clients.begin();
+//          it != _clients.end(); ++it)
+//     {
+//         if (it->first == authorFd)
+//             continue;
 
-        it->second.getSendBuffer().append(message);
-    }
-}
+//         it->second.getSendBuffer().append(message);
+//     }
+// }
 // int fdは送る先のfd
 void Server::sendData(int fd)
 {
@@ -648,7 +708,7 @@ void Server::removeClient(int fd)
         return;
 	
 		// 切断通知するときにidが必要
-    int id = it->second.getId();
+    // int id = it->second.getId();
 
     // 1. Close socket
     close(fd);
@@ -658,12 +718,12 @@ void Server::removeClient(int fd)
 	unregisterPollfd(fd);
 
 
-    // 4. Notify other clients
-    std::ostringstream oss;
+    // // 4. Notify other clients
+    // std::ostringstream oss;
 
-    oss << "server: client "
-        << id
-        << " just left\n";
+    // oss << "server: client "
+    //     << id
+    //     << " just left\n";
 
-    broadcast(fd, oss.str());
+    // broadcast(fd, oss.str());
 }

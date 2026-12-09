@@ -7,6 +7,7 @@
 #include <map>
 #include <string>
 #include <poll.h>
+#include <netinet/in.h> // sockaddr_in, INADDR_ANY, uint16_t, htons(), htol()
 
 #include <stdint.h> // uint16_t
 
@@ -50,7 +51,8 @@ class Server
 		// 新規Clientの受付処理
 		void acceptClient();
 		int acceptConnection();
-		void registerClient(int fd);
+		// void registerClient(int fd);
+		void registerClient(int fd, const struct sockaddr_in &addr);
 
 
 		void receiveData(int fd);
