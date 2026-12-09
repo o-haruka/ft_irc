@@ -2,6 +2,7 @@
 #define SERVER_HPP
 
 #include "Client.hpp"
+#include "Message.hpp"
 
 #include <vector>
 #include <map>
@@ -64,6 +65,17 @@ class Server
 
 		void processMessages(int fd);
 		void broadcast(int authorFd, const std::string &message);
+
+		// コマンド処理
+		void handleCommand(int fd, const Message& msg);
+		// void handle_pass_(Client& client, const std::vector<std::string>& params);
+		// void handle_nick_(Client& client, const std::vector<std::string>& params);
+		// void handle_user_(Client& client, const std::vector<std::string>& params);
+		// void try_register_(Client &client);
+		// void send_reply_(int fd, const std::string& line);
+
+		// // PING / PONG
+		// void handle_ping_(Client &client, const std::vector<std::string> &params);
 
 
 
