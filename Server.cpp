@@ -1,13 +1,13 @@
 
 
 #include "Server.hpp"
-// #include "Client.hpp"
 #include "Message.hpp"
 
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <cstring>
+#include <cctype> //std::toupper
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/socket.h>
@@ -566,6 +566,13 @@ void Server::receiveData(int fd)
 	// Client内部の受信バッファへ、受信したデータを追加する
 	client.getRecvBuffer().append(buffer, bytes);
 
+	// 改行を送らずにバッファを溢れさせる攻撃（DoS）対策
+	if (client.getRecvBuffer().size() > 4096)
+	{
+		removeClient(fd);
+		return;
+	}
+
     // 完全なメッセージを抽出して処理する
     processMessages(fd);
 }
@@ -611,37 +618,49 @@ static void debugMessage(int fd, const Message& msg)
     std::cout << "=============================\n\n";
 }
 
+// [方針] フレーミングとパースに役割を分担する
+// processMessages()  フレーミング (改行を見つけて1行を整える仕事)
+// \n を見つけて切り出す → \r を削る → 空行と510バイト超えを弾く」までを担当し、改行のない純粋な1行を Message に渡す
 
+// Message   整った1行を部品に分ける仕事 (パース)
+// 分割のみ（ parsePrefix()・parseCommand()・parseParams() ）
 void Server::processMessages(int fd)
 {
-    Client &client = _clients.find(fd)->second;
+	std::map<int, Client>::iterator it = _clients.find(fd);
+	if (it == _clients.end())
+		return;
 
-    std::string &buffer = client.getRecvBuffer();
+	Client &client = it->second;
+	std::string &buffer = client.getRecvBuffer(); // 中身を消す可能性があるので参照
+	std::size_t pos;
 
-    std::size_t pos;
+	while ((pos = buffer.find('\n')) != std::string::npos)
+	{
+		// 1. '\n' の手前まで切り出し、末尾に '\r' があれば削る
+		std::string message = buffer.substr(0, pos);
+		if (!message.empty() && message[message.size() - 1] == '\r')
+			message.erase(message.size() - 1);
+			
+		// 2. 処理済みの1行（'\n' まで）をバッファから削除
+		buffer.erase(0, pos + 1);
 
-    while ((pos = buffer.find('\n')) != std::string::npos)
-    {
-        // Extract one complete message
-        std::string message = buffer.substr(0, pos + 1);
+		// 3. 空行をスキップ
+		if (message.empty())
+			continue;
 
-        // Remove extracted message
-        buffer.erase(0, pos + 1);
+		// 4. IRCの1行上限（510バイト）超えをスキップ
+		if (message.size() > MAX_MESSAGE_LENGTH)
+			continue;
 
-        Message msg(message);
-
+		// 5. 改行のない綺麗な1行を Message に渡して分割してもらう
+		Message msg(message);
 		debugMessage(fd, msg);
 		handleCommand(fd, msg);
-        // // Add client ID
-        // std::ostringstream oss;
-        // oss << "client "
-        //     << client.getId()
-        //     << ": "
-        //     << message;
 
-        // // Queue message for other clients
-        // broadcast(fd, oss.str());
-    }
+		// 6. コマンド処理中にクライアントが削除されたら即抜ける
+		if (_clients.find(fd) == _clients.end())
+			return;
+	}
 }
 
 // ============================================================
@@ -778,7 +797,10 @@ void Server::sendReply(int fd, const std::string& line) {
     if (it == _clients.end())
         return;
 
-    it->second.getSendBuffer().append(line + "\r\n");
+    if (line.size() > MAX_MESSAGE_LENGTH)
+        it->second.getSendBuffer().append(line.substr(0, MAX_MESSAGE_LENGTH) + "\r\n");
+    else
+        it->second.getSendBuffer().append(line + "\r\n");
 }
 
 

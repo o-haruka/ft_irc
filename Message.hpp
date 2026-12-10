@@ -20,8 +20,7 @@ private:
     std::string              _command;
     std::vector<std::string> _params;
 
-    // パース処理の4ステップ（裏方メソッド）
-    void removeCrlf(std::string& data);
+    // パース処理の3ステップ（裏方メソッド）
     void parsePrefix(std::string& data);
     void parseCommand(std::string& data);
     void parseParams(std::string& data);
