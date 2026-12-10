@@ -68,16 +68,13 @@ class Server
 
 		// コマンド処理
 		void handleCommand(int fd, const Message& msg);
-		// void handle_pass_(Client& client, const std::vector<std::string>& params);
-		// void handle_nick_(Client& client, const std::vector<std::string>& params);
-		// void handle_user_(Client& client, const std::vector<std::string>& params);
-		// void try_register_(Client &client);
-		// void send_reply_(int fd, const std::string& line);
+		void handlePass(Client& client, const std::vector<std::string>& params);
+		void handleNick(Client& client, const std::vector<std::string>& params);
+		void handleUser(Client& client, const std::vector<std::string>& params);
+		void tryRegister(Client &client);
+		void sendReply(int fd, const std::string& line);
 
-		// // PING / PONG
-		// void handle_ping_(Client &client, const std::vector<std::string> &params);
-
-
+		void handlePing(Client &client, const std::vector<std::string> &params); // PING
 
 	public:
 		Server(uint16_t port, const std::string &password);
