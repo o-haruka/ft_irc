@@ -25,6 +25,11 @@ class Server
 		Server &operator=(const Server &other);
 
 
+		/*=====================================================
+		* Server.cpp
+		*
+		*
+		=======================================================*/
 		// Socket 初期化
 		void initSocket(uint16_t port);
 
@@ -52,7 +57,6 @@ class Server
 		// 新規Clientの受付処理
 		void acceptClient();
 		int acceptConnection();
-		// void registerClient(int fd);
 		void registerClient(int fd, const struct sockaddr_in &addr);
 
 
@@ -65,16 +69,22 @@ class Server
 
 		void processMessages(int fd);
 		void broadcast(int authorFd, const std::string &message);
-
-		// コマンド処理
+		
 		void handleCommand(int fd, const Message& msg);
+
+		/*=====================================================
+		* Commands directory
+		*
+		* -handleCommand()から分岐されるコマンド別の認証
+		=======================================================*/
+		// PASS, NICK, USER, PING
 		void handlePass(Client& client, const std::vector<std::string>& params);
 		void handleNick(Client& client, const std::vector<std::string>& params);
 		void handleUser(Client& client, const std::vector<std::string>& params);
+		void handlePing(Client &client, const std::vector<std::string> &params); // PING
+	
 		void tryRegister(Client &client);
 		void sendReply(int fd, const std::string& line);
-
-		void handlePing(Client &client, const std::vector<std::string> &params); // PING
 
 	public:
 		Server(uint16_t port, const std::string &password);
