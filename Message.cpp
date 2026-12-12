@@ -45,7 +45,6 @@
 Message::Message(const std::string& raw_line) {
     std::string data = raw_line;
 
-    removeCrlf(data);
     parsePrefix(data);
     parseCommand(data);
     parseParams(data);
@@ -71,20 +70,8 @@ const std::vector<std::string>& Message::getParams() const {
 // ============================================================
 // 3. Private Parsing Helpers
 // ============================================================
-//* 1. \r\nを削除
-//data = ":alice PRIVMSG #42 :Hi all\r\n"
-//↓
+//* 1. \r\nの削除が終わっている状態
 //data = ":alice PRIVMSG #42 :Hi all"
-
-//find_first_of("\r\n")：文字列の中から「\r または \n のどちらかが最初に出てくる位置」を探す。
-//❌find("\r\n") だと \n だけの文字列（nc など）を消せない
-//⭕️find_first_of("\r\n") なら \r\n でも \n 単体でも一発で改行以降をすべて消せるため安全。
-
-void Message::removeCrlf(std::string& data){
-    size_t pos = data.find_first_of("\r\n"); //!finf_first_of()確認
-    if(pos != std::string::npos)
-        data.erase(pos);
-}
 
 //* 2. 特別ルール：先頭が ':' なら、それは Prefix (送信元情報)
 //data = ":alice PRIVMSG #42 :Hi all"

@@ -1,13 +1,13 @@
 
 
 #include "Server.hpp"
-// #include "Client.hpp"
 #include "Message.hpp"
 
 #include <iostream>
 #include <sstream>
 #include <stdexcept>
 #include <cstring>
+#include <cctype> //std::toupper
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/socket.h>
@@ -566,6 +566,13 @@ void Server::receiveData(int fd)
 	// Client内部の受信バッファへ、受信したデータを追加する
 	client.getRecvBuffer().append(buffer, bytes);
 
+	// 改行を送らずにバッファを溢れさせる攻撃（DoS）対策
+	if (client.getRecvBuffer().size() > 4096)
+	{
+		removeClient(fd);
+		return;
+	}
+
     // 完全なメッセージを抽出して処理する
     processMessages(fd);
 }
@@ -611,37 +618,49 @@ static void debugMessage(int fd, const Message& msg)
     std::cout << "=============================\n\n";
 }
 
+// [方針] フレーミングとパースに役割を分担する
+// processMessages()  フレーミング (改行を見つけて1行を整える仕事)
+// \n を見つけて切り出す → \r を削る → 空行と510バイト超えを弾く」までを担当し、改行のない純粋な1行を Message に渡す
 
+// Message   整った1行を部品に分ける仕事 (パース)
+// 分割のみ（ parsePrefix()・parseCommand()・parseParams() ）
 void Server::processMessages(int fd)
 {
-    Client &client = _clients.find(fd)->second;
+	std::map<int, Client>::iterator it = _clients.find(fd);
+	if (it == _clients.end())
+		return;
 
-    std::string &buffer = client.getRecvBuffer();
+	Client &client = it->second;
+	std::string &buffer = client.getRecvBuffer(); // 中身を消す可能性があるので参照
+	std::size_t pos;
 
-    std::size_t pos;
+	while ((pos = buffer.find('\n')) != std::string::npos)
+	{
+		// 1. '\n' の手前まで切り出し、末尾に '\r' があれば削る
+		std::string message = buffer.substr(0, pos);
+		if (!message.empty() && message[message.size() - 1] == '\r')
+			message.erase(message.size() - 1);
+			
+		// 2. 処理済みの1行（'\n' まで）をバッファから削除
+		buffer.erase(0, pos + 1);
 
-    while ((pos = buffer.find('\n')) != std::string::npos)
-    {
-        // Extract one complete message
-        std::string message = buffer.substr(0, pos + 1);
+		// 3. 空行をスキップ
+		if (message.empty())
+			continue;
 
-        // Remove extracted message
-        buffer.erase(0, pos + 1);
+		// 4. IRCの1行上限（510バイト）超えをスキップ
+		if (message.size() > MAX_MESSAGE_LENGTH)
+			continue;
 
-        Message msg(message);
-
+		// 5. 改行のない綺麗な1行を Message に渡して分割してもらう
+		Message msg(message);
 		debugMessage(fd, msg);
 		handleCommand(fd, msg);
-        // // Add client ID
-        // std::ostringstream oss;
-        // oss << "client "
-        //     << client.getId()
-        //     << ": "
-        //     << message;
 
-        // // Queue message for other clients
-        // broadcast(fd, oss.str());
-    }
+		// 6. コマンド処理中にクライアントが削除されたら即抜ける
+		if (_clients.find(fd) == _clients.end())
+			return;
+	}
 }
 
 // ============================================================
@@ -739,151 +758,6 @@ void Server::removeClient(int fd)
     // broadcast(fd, oss.str());
 }
 
-// // ============================================================
-// // registration
-// // ============================================================
-// //PASSを使うので、必ずNICKとUSERが必要。 → 3つ揃う必要がある。
-// //PASS  USER  NICKが揃ったかを確認する関数
-// //成功時に送信される文字列の例):ft_irc 001 haruka :Welcome to the Internet Relay Network haruka!haruka@127.0.0.1\r\n 
-
-// //IRC のメッセージ構造に当てはめると、RFC 1459 の 001 RPL_WELCOME の仕様
-// // //*prefix： :ft_irc（このサーバーの名前）
-// // //*command： 001（登録完了の数値応答）
-// // //*params[0]： haruka（宛先のニックネーム）
-// // //*trailing： :Welcome to the Internet Relay Network haruka!haruka@127.0.0.1（本文。末尾の haruka!haruka@127.0.0.1 を client.getPrefix() が自動生成）
-
-// void Server::tryRegister(Client& client) {
-//     if(client.isRegistered()) //登録済みなら何もしない
-//         return;
-
-//     //PASS コマンドで正しいパスワードが認証済みか（authenticated_ == true）
-//     //NICK コマンドでニックネームが設定済みか（空文字でないか）
-//     //USER コマンドでユーザー名が設定済みか（空文字でないか）
-//     if(client.isAuthenticated() &&
-//         !client.getNickname().empty() &&
-//         !client.getUsername().empty())
-//     {
-//         //この瞬間から、handle_command_() にある未登録ブロック（451 エラー）を通過できるようになり、JOIN や PRIVMSG といった通常コマンドが使えるようになる
-//         client.setRegistered(true); //bool registered_;をtrueにする
-//         sendReply(
-//             client.getFd(), //誰に送るか
-//             ":ft_irc 001 " + client.getNickname() + " :Welcome to the Internet Relay Network " + client.getPrefix()
-//         );
-//     }
-// }
-
-
-// void Server::sendReply(int fd, const std::string& line) {
-//     std::map<int, Client>::iterator it = _clients.find(fd);
-//     if (it == _clients.end())
-//         return;
-
-//     it->second.getSendBuffer().append(line + "\r\n");
-// }
-
-
-// //パスワード認証
-// //フォーマット `PASS <password>`
-// //引数がなければError処理 → 464 ERR_PASSWDMISMATCH（パスワード不一致）
-// //① すでに登録済みか（462）→ ② 引数が足りているか（461）→ ③ Server が持つ password_ と一致するか（不一致なら 464）
-
-// void Server::handlePass(Client& client, const std::vector<std::string>& params) {
-//     if(client.isRegistered()){
-//         sendReply(
-//             client.getFd(),
-//             ":ft_irc 462 " + client.getNickname() + " :You may not reregister" //ERR_ALREADYREGISTERED (462)
-//         );
-//         return;
-//     }
-
-//     if(params.empty()){
-//         sendReply(
-//             client.getFd(),
-//             ":ft_irc 461 * PASS :Not enough parameters" //ERR_NEEDMOREPARAMS (461) 
-//         );
-//         return;
-//     }
-
-//     //登録前であれば、後から来た PASS の結果で前の結果を毎回上書きする
-//     if(params[0] == _password) {
-//         client.setAuthenticated(true); //passが合っているサインをつける→Clientクラスauthenticated_ = true
-//         tryRegister(client);
-//     } else {
-//         client.setAuthenticated(false);  //passが間違っているサインをつける→Clientクラスauthenticated_ = false
-//         sendReply(
-//             client.getFd(),
-//             ":ft_irc 464 * :Password incorrect"
-//         );
-//     }
-// }
-
-//ニックネーム設定
-//フォーマット `PASS <nickname>`
-//? クラシックな仕様では最大9文字。
-//主なエラー:
-// ERR_NONICKNAMEGIVEN (431)
-// ERR_ERRONEUSNICKNAME (432)
-// ERR_NICKNAMEINUSE (433)
-// ERR_NICKCOLLISION (436)
-// * NICK は 登録完了後でもいつでも名前を変更できる コマンドなので、先頭で登録済みチェックをして弾いてはいけない。
-// void Server::handleNick(Client& client, const std::vector<std::string>& params){
-//     if(params.empty() || params[0].empty()){
-//         std::string target = client.getNickname().empty() ? "*" : client.getNickname();
-//         sendReply(client.getFd(),
-//             ":ft_irc 431 " + target + " :No nickname given");
-//         return;
-//     }
-
-//     const std::string &new_nick = params[0];
-
-//     // 他のクライアントとニックネームが重複していないかチェック
-//     for (std::map<int, Client>::const_iterator it = _clients.begin(); it != _clients.end(); ++it){
-//         if(it->first != client.getFd() && it->second.getNickname() == new_nick){
-//             std::string target = client.getNickname().empty() ? "*" : client.getNickname();
-//             sendReply(
-//                 client.getFd(),
-//                 ":ft_irc 433 " + target + " " + new_nick + " :Nickname is already in use"
-//             );
-//             return;
-//         }
-//     }
-
-//     client.setNickname(new_nick);
-//     tryRegister(client);
-// }
-
-// //ユーザー情報設定
-// //USER <username> <hostname> <servername> :<realname> の4引数が必要なので、params.size() < 4 なら 461 を返す
-// void Server::handleUser(Client& client, const std::vector<std::string>& params) {
-//     if (client.isRegistered()) {
-//         sendReply(client.getFd(),
-//             ":ft_irc 462 " + client.getNickname() + " :You may not reregister");
-//         return;
-//     }
-
-//     if(params.size() < 4){
-//         std::string target = client.getNickname().empty() ? "*" : client.getNickname();
-//         sendReply(
-//             client.getFd(),
-//             ":ft_irc 461 " + target + " USER :Not enough parameters"
-//         );
-//         return;
-//     }
-
-//     client.setUsername(params[0]);
-//     client.setRealname(params[3]);
-//     tryRegister(client);
-// }
-
-// void Server::handlePing(Client& client, const std::vector<std::string>& params) {
-//     if (params.empty() || params[0].empty()) {
-//         sendReply(client.getFd(),
-//             ":ft_irc 409 " + client.getNickname() + " :No origin specified");
-//         return;
-//     }
-
-//     sendReply(client.getFd(), ":ft_irc PONG ft_irc :" + params[0]);
-// }
 
 // ============================================================
 // 8. Handle Command

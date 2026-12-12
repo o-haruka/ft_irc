@@ -15,6 +15,9 @@
 class Server
 {
 	private:
+		static const std::size_t IRC_LINE_LENGTH = 512;
+		static const std::size_t MAX_MESSAGE_LENGTH = IRC_LINE_LENGTH - 2; // "\r\n" を除いた1行の上限
+		
 		int							_listenFd;
 		int							_nextId;
 		std::string					_password;
