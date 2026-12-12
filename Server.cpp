@@ -654,8 +654,13 @@ void Server::processMessages(int fd)
 
 		// 5. 改行のない綺麗な1行を Message に渡して分割してもらう
 		Message msg(message);
-		debugMessage(fd, msg);
-		handleCommand(fd, msg);
+        if(!msg.isValid()){
+            std::cerr << "Invalid message\n";
+            continue;
+        }
+
+        debugMessage(fd, msg);
+        handleCommand(fd, msg);
 
 		// 6. コマンド処理中にクライアントが削除されたら即抜ける
 		if (_clients.find(fd) == _clients.end())
@@ -772,17 +777,8 @@ void Server::handleCommand(int fd, const Message& msg) {
     Client& client = it->second;
 
     // ② コマンド名と引数を取り出す
-    std::string cmd = msg.getCommand();
+    const std::string& cmd = msg.getCommand();
     const std::vector<std::string>& params = msg.getParams();
-
-    // ③ コマンドが空なら無視
-    // スペースだけの行（例: "   \r\n"）はコマンドが空になるため無視
-    if (cmd.empty())
-        return;
-
-    // ④ コマンド名を大文字に統一する
-    for (size_t i = 0; i < cmd.size(); ++i)
-        cmd[i] = static_cast<char>(std::toupper(static_cast<unsigned char>(cmd[i])));
 
     if (cmd == "PASS")
         handlePass(client, params);
