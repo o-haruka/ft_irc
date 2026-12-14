@@ -84,7 +84,8 @@ class Server
 		void handlePass(Client& client, const std::vector<std::string>& params);
 		void handleNick(Client& client, const std::vector<std::string>& params);
 		void handleUser(Client& client, const std::vector<std::string>& params);
-		void handlePing(Client &client, const std::vector<std::string> &params); // PING
+		void handleQuit(Client& client, const std::vector<std::string>& params);
+		void handlePing(Client &client, const std::vector<std::string>& params);
 	
 		void tryRegister(Client &client);
 		void sendReply(int fd, const std::string& line);

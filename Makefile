@@ -10,8 +10,9 @@ SRCS = 	main.cpp \
 		Commands/PASS.cpp \
 		Commands/NICK.cpp \
 		Commands/USER.cpp \
-		Commands/PING.cpp \
+		Commands/QUIT.cpp \
 		Commands/registration.cpp \
+		Commands/PING.cpp \
 		Commands/reply.cpp
 
 
