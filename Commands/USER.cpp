@@ -1,23 +1,25 @@
 #include "Server.hpp"
 
-//ユーザー情報設定
-//USER <username> <hostname> <servername> :<realname> の4引数が必要なので、params.size() < 4 なら 461 を返す
+// ユーザー情報設定
+// フォーマット: USER <username> 0 * :<realname>
+// 主なエラー:
+//   ERR_NEEDMOREPARAMS (461)
+//   ERR_ALREADYREGISTERED (462)
+
 void Server::handleUser(Client& client, const std::vector<std::string>& params) {
+    // 1. 登録済みチェック -> 462
     if (client.isRegistered()) {
-        sendReply(client.getFd(),
-            ":ft_irc 462 " + client.getNickname() + " :You may not reregister");
+        sendNumericReply(client, "462", ":You may not reregister");
+        return;
+    }
+    
+    // 2. 引数不足・username 空文字チェック -> 461
+    if(params.size() < 4 || params[0].empty()){
+        sendNumericReply(client, "461", "USER :Not enough parameters");
         return;
     }
 
-    if(params.size() < 4){
-        std::string target = client.getNickname().empty() ? "*" : client.getNickname();
-        sendReply(
-            client.getFd(),
-            ":ft_irc 461 " + target + " USER :Not enough parameters"
-        );
-        return;
-    }
-
+    // 3. username と realname を保存して登録判定へ（第2・第3引数は無視）
     client.setUsername(params[0]);
     client.setRealname(params[3]);
     tryRegister(client);
