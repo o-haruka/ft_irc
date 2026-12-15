@@ -70,7 +70,7 @@ class Server
 		
 		void removeClient(int fd);
 		void unregisterPollfd(int fd);
-
+		void removeClientFromChannels(int fd);
 
 		void processMessages(int fd);
 		void broadcast(int authorFd, const std::string &message);
