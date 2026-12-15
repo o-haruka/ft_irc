@@ -262,25 +262,62 @@ void Channel::removeInvite(int fd)
 // 6. Channel Modes
 // ============================================================
 
-// bool Channel::isInviteOnly() const
-// {
+bool Channel::isInviteOnly() const
+{
+	return (_inviteOnly);
+}
 
-// }
+void Channel::setInviteOnly(bool value)
+{
+	_inviteOnly = value;
+}
 
-// void Channel::setInviteOnly(bool value)
+bool Channel::isTopicRestricted() const
+{
+	return (_topicRestricted);
+}
 
-// bool                 isTopicRestricted() const;
-// void                 setTopicRestricted(bool value);
+void Channel::setTopicRestricted(bool value)
+{
+	_topicRestricted = value;
+}
+bool Channel::hasKey() const
+{
+	return !_key.empty();
+}
 
-// bool                 hasKey() const;
-// const std::string&   getKey() const;
-// void                 setKey(const std::string& key);
-// void                 clearKey();
+const std::string &Channel::getKey() const
+{
+	return _key;
+}
 
-// bool                 hasUserLimit() const;
-// size_t               getUserLimit() const;
-// void                 setUserLimit(size_t limit);
-// void                 clearUserLimit();
+void Channel::setKey(const std::string& key)
+{
+	_key = key;
+}
+void Channel::clearKey()
+{
+	_key.clear();
+}
+
+bool Channel::hasUserLimit() const
+{
+	return (_userLimit) != 0;
+}
+
+size_t Channel::getUserLimit() const
+{
+	return (_userLimit);
+}
+
+void Channel::setUserLimit(size_t limit)
+{
+	_userLimit = limit;
+}
+void Channel::clearUserLimit()
+{
+	_userLimit = 0;
+}
 
 
 
