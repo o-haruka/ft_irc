@@ -62,12 +62,19 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 		return ;
 	}
 
+	int fd = client.getFd();
+
+	// 3. チャンネルの検索
 	std::map<std::string, Channel>::iterator it;
 	it = _channels.find(channelName);
 
+	// 新規チャンネルの場合
 	if (it == _channels.end())
 	{
 		Channel channel(channelName);
+
+		channel.addMember(fd);
+		channel.addOperator(fd);
 
 		std::pair<std::string, Channel> entry(channelName, channel);
 
@@ -78,21 +85,33 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 	}
 	else
 	{
-		std::cout << "[JOIN] Found existing channel: "
-				  << channelName <<std::endl;
+		Channel &channel = it->second;
+
+		if (channel.hasMember(fd))
+		{
+			std::cout << "[JOIN] Already a member"
+					  << std::endl;
+			return ;
+		}
+		channel.addMember(fd);
 	}
 
+
+	// DEBUG 
 	// map内部のChannelオブジェクトを取得
 	Channel &channel = it->second;
 
-
-	// DEBUG
 	std::cout << "[Channel] Name: "
 			  << channel.getName() << std::endl;
 	
 	std::cout << "[Channel] Members: "
 			  << channel.memberCount() << std::endl;
-			  
+
 	std::cout << "[Server] Total channels: "
 			  << _channels.size() << std::endl;
+
+	std::cout << "[Channel] fd: " << fd
+			  << " Operator: "
+			  << (channel.isOperator(fd) ? "YES" : "NO")
+			  << std::endl;
 }	
