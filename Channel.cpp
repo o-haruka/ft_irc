@@ -82,7 +82,7 @@ const std::set<int> &Channel::getMembers() const
   return (_members);
 }
 
-bool Channel::hasMembers(int fd) const
+bool Channel::hasMember(int fd) const
 {
   return (_members.find(fd) != _members.end());
 }
@@ -201,7 +201,7 @@ void Channel::addOperator(int fd)
 {
   //　参加しているメンバに入っていることを確認する
   if (hasMember(fd))
-    _operators.insert(fd)l;
+    _operators.insert(fd);
 }
 
 /*
@@ -239,7 +239,7 @@ void Channel::addInvite(int fd)
   もしこのチェックがなけレバ、fd6が参加済みでありながら招待待ちでもある状態が作れてしまう
 
   */
-    if (!hasMembers(fd))
+    if (!hasMember(fd))
       _invited.insert(fd);
 
 }
@@ -287,3 +287,6 @@ void Channel::removeInvite(int fd)
 // ============================================================
 // 7. Mode String
 // ============================================================
+
+
+// std::string          getModeString() const;

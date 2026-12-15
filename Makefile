@@ -7,12 +7,14 @@ SRCS = 	main.cpp \
 		Server.cpp \
 	   	Client.cpp \
 	   	Message.cpp \
+		Channel.cpp \
 		Commands/PASS.cpp \
 		Commands/NICK.cpp \
 		Commands/USER.cpp \
 		Commands/PING.cpp \
 		Commands/registration.cpp \
-		Commands/reply.cpp
+		Commands/reply.cpp \
+		Commands/JOIN.cpp
 
 
 OBJS = $(SRCS:.cpp=.o)

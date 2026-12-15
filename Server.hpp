@@ -3,6 +3,7 @@
 
 #include "Client.hpp"
 #include "Message.hpp"
+#include "Channel.hpp"
 
 #include <vector>
 #include <map>
@@ -23,6 +24,7 @@ class Server
 		std::string					_password;
 		std::vector<struct pollfd> 	_pollFds;
 		std::map<int, Client>		_clients;
+		std::map<std::string, Channel> _channels;		
 
 		Server(const Server &other);
 		Server &operator=(const Server &other);
@@ -88,6 +90,9 @@ class Server
 	
 		void tryRegister(Client &client);
 		void sendReply(int fd, const std::string& line);
+
+		// Channel commands - JOIN
+		void handleJoin(Client &client, const std::vector<std::string> &params);
 
 	public:
 		Server(uint16_t port, const std::string &password);
