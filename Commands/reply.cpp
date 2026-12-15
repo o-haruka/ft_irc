@@ -10,3 +10,19 @@ void Server::sendReply(int fd, const std::string& line) {
     else
         it->second.getSendBuffer().append(line + "\r\n");
 }
+
+void Server::broadcastToChannel(const Channel &channel, const std::string &message, int excludeFd)
+{
+	//　メンバ一覧を取得
+	const std::set<int> &members = channel.getMembers();
+
+	std::set<int>::const_iterator it;
+
+	for (it = members.begin(); it != members.end(); ++it)
+	{
+		// 除外対象を確認
+		if (*it == excludeFd)
+			continue;
+		sendReply(*it, message);
+	}
+}

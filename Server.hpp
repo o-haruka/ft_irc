@@ -90,7 +90,7 @@ class Server
 	
 		void tryRegister(Client &client);
 		void sendReply(int fd, const std::string& line);
-
+		void broadcastToChannel(const Channel &channel, const std::string &message, int excludeFd = -1);
 		// Channel commands - JOIN
 		void handleJoin(Client &client, const std::vector<std::string> &params);
 

@@ -101,6 +101,16 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 	// map内部のChannelオブジェクトを取得
 	Channel &channel = it->second;
 
+	// 5. JOIN通知の生成
+    std::string message =
+        ":" + client.getNickname()
+        + "!" + client.getUsername()
+        + "@" + client.getHostname()
+        + " JOIN " + channel.getName();
+
+    // 6. チャンネルの全メンバーにJOIN通知を配信
+	broadcastToChannel(channel, message);
+
 	std::cout << "[Channel] Name: "
 			  << channel.getName() << std::endl;
 	
