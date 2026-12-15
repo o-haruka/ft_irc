@@ -1,4 +1,5 @@
 #include "Server.hpp"
+#include "Channel.hpp"
 #include <iostream>
 
 /*
@@ -60,6 +61,38 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 			);
 		return ;
 	}
+
+	std::map<std::string, Channel>::iterator it;
+	it = _channels.find(channelName);
+
+	if (it == _channels.end())
+	{
+		Channel channel(channelName);
+
+		std::pair<std::string, Channel> entry(channelName, channel);
+
+		it = _channels.insert(entry).first;
+
+		std::cout << "[JOIN] Created channel: "
+				  << channelName << std::endl;
+	}
+	else
+	{
+		std::cout << "[JOIN] Found existing channel: "
+				  << channelName <<std::endl;
+	}
+
+	// map内部のChannelオブジェクトを取得
+	Channel &channel = it->second;
+
+
+	// DEBUG
+	std::cout << "[Channel] Name: "
+			  << channel.getName() << std::endl;
 	
-	std::cout << "JOIN " << params[0] << std::endl;
+	std::cout << "[Channel] Members: "
+			  << channel.memberCount() << std::endl;
+			  
+	std::cout << "[Server] Total channels: "
+			  << _channels.size() << std::endl;
 }	
