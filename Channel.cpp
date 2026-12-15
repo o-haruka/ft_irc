@@ -57,7 +57,7 @@ setName()は存在しない。
 
 
 */
-onst std::string &Channel::getName() const
+const std::string &Channel::getName() const
 {
   return _name;
 }
@@ -188,7 +188,7 @@ MODE
 
 bool Channel::isOperator(int fd) const
 {
-  return (_operator.find(fd) != _operators.end());
+  return (_operators.find(fd) != _operators.end());
 }
 
 /*
@@ -201,7 +201,7 @@ void Channel::addOperator(int fd)
 {
   //　参加しているメンバに入っていることを確認する
   if (hasMember(fd))
-    _operators.inesrt(fd)l;
+    _operators.insert(fd)l;
 }
 
 /*
@@ -212,7 +212,7 @@ void Channel::addOperator(int fd)
 */
 void Channel::removeOperator(int fd)
 {
-  _operator.erase(fd);
+  _operators.erase(fd);
 }
 
 
@@ -254,7 +254,7 @@ void Channel::addInvite(int fd)
 */
 void Channel::removeInvite(int fd)
 {
-  _inivited.erase(fd);
+  _invited.erase(fd);
 }
 
 
@@ -262,25 +262,25 @@ void Channel::removeInvite(int fd)
 // 6. Channel Modes
 // ============================================================
 
-bool Channel::isInviteOnly() const
-{
+// bool Channel::isInviteOnly() const
+// {
 
-}
+// }
 
-void Channel::setInviteOnly(bool value)
+// void Channel::setInviteOnly(bool value)
 
-bool                 isTopicRestricted() const;
-void                 setTopicRestricted(bool value);
+// bool                 isTopicRestricted() const;
+// void                 setTopicRestricted(bool value);
 
-bool                 hasKey() const;
-const std::string&   getKey() const;
-void                 setKey(const std::string& key);
-void                 clearKey();
+// bool                 hasKey() const;
+// const std::string&   getKey() const;
+// void                 setKey(const std::string& key);
+// void                 clearKey();
 
-bool                 hasUserLimit() const;
-size_t               getUserLimit() const;
-void                 setUserLimit(size_t limit);
-void                 clearUserLimit();
+// bool                 hasUserLimit() const;
+// size_t               getUserLimit() const;
+// void                 setUserLimit(size_t limit);
+// void                 clearUserLimit();
 
 
 
