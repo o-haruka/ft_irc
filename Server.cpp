@@ -8,6 +8,8 @@
 #include <stdexcept>
 #include <cstring>
 #include <cctype> //std::toupper
+#include <ctime>
+
 #include <unistd.h>
 #include <fcntl.h>
 #include <sys/socket.h>
@@ -58,6 +60,13 @@ Server::Server(uint16_t port, const std::string &password) :
 		_nextId(0),
 		_password(password)
 {
+    // コンストラクタ内で _createdAt を1回だけ生成します。std::ctime() の返り値には末尾に \n が含まれるため、そのまま送ると IRC の1行が途中で切れてしまいます。必ず末尾の \n を除去
+    std::time_t now = std::time(NULL);
+    const char *timeStr = std::ctime(&now);
+    _createdAt = timeStr ? timeStr : "unknown";
+    if (!_createdAt.empty() && _createdAt[_createdAt.size() - 1] == '\n')
+        _createdAt.erase(_createdAt.size() - 1);
+
     try
     {
         initSocket(port);
@@ -665,6 +674,10 @@ void Server::processMessages(int fd)
 		// 6. コマンド処理中にクライアントが削除されたら即抜ける
 		if (_clients.find(fd) == _clients.end())
 			return;
+
+        // QUITで切断されたらループを抜ける
+        if (client.isDisconnecting())
+            break;
 	}
 }
 
@@ -714,6 +727,10 @@ void Server::sendData(int fd)
 
     // Remove only the bytes accepted by send()
     buffer.erase(0, bytes);
+
+    // ★ ERROR を最後まで送り切ったこの瞬間に切断する
+    if (buffer.empty() && client.isDisconnecting())
+        removeClient(fd);
 }
 
 // ============================================================
@@ -827,17 +844,19 @@ void Server::handleCommand(int fd, const Message& msg) {
         handleNick(client, params);
     else if (cmd == "USER")
         handleUser(client, params);
+    else if (cmd == "QUIT")
+        handleQuit(client, params);
     else if(!client.isRegistered()){
         // 登録完了前に他コマンド（JOIN や PRIVMSG 等）が来たら 451 で弾く
-        std::string target = client.getNickname().empty() ? "*" : client.getNickname();
-        sendReply(fd, ":ft_irc 451 " + target + " :You have not registered");
+        // sendReply(fd, ":ft_irc 451 " + target + " :You have not registered");
+        sendNumericReply(client, "451", ":You have not registered");
         // ! これより下のコマンドは、認証前に使用不可。
     }
     else if (cmd == "PING")
         handlePing(client, params);
     else if (cmd == "PONG"){
         // TODO: 仕様上 PONG への返信は不要（将来タイムアウト監視を入れる際にここで時刻更新）
-        // handle_pong_();
+        // handle_pong();
         // ! 登録完了後のコマンドはここより下に書く（PING / JOIN / PRIVMSG 等をここに追加）
     } else if (cmd == "JOIN")
 		handleJoin(client, params);
@@ -845,8 +864,6 @@ void Server::handleCommand(int fd, const Message& msg) {
         std::cout << "Execute PRIVMSG" << std::endl;
     else if (cmd == "PART")
         std::cout << "Execute PART" << std::endl;
-    else if (cmd == "QUIT")
-        std::cout << "Execute QUIT" << std::endl;
     else if (cmd == "KICK")
         std::cout << "Execute KICK" << std::endl;
     else if (cmd == "INVITE")

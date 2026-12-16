@@ -34,6 +34,9 @@ public:
     std::string&       getSendBuffer();
     const std::string& getSendBuffer() const;
 
+    bool isDisconnecting() const;
+    void setDisconnecting(bool value);
+    
 private:
     int         _fd;
     // int         _id;
@@ -45,6 +48,7 @@ private:
     bool        _registered;
     std::string _recvBuffer;
     std::string _sendBuffer;
+    bool        _disconnecting;
 };
 
 #endif

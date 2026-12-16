@@ -26,3 +26,9 @@ void Server::broadcastToChannel(const Channel &channel, const std::string &messa
 		sendReply(*it, message);
 	}
 }
+//IRC の数値応答（001 や 451, 461, 462, 464 など）は、必ず以下の共通フォーマット
+//* `:<servername> <code> <target> <params...>`
+void Server::sendNumericReply(const Client& client, const std::string& code, const std::string& body) {
+    std::string target = client.getNickname().empty() ? "*" : client.getNickname();
+    sendReply(client.getFd(), ":ft_irc " + code + " " + target + " " + body);
+}

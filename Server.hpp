@@ -22,6 +22,7 @@ class Server
 		int							_listenFd;
 		int							_nextId;
 		std::string					_password;
+		std::string                 _createdAt;
 		std::vector<struct pollfd> 	_pollFds;
 		std::map<int, Client>		_clients;
 		std::map<std::string, Channel> _channels;		
@@ -86,13 +87,19 @@ class Server
 		void handlePass(Client& client, const std::vector<std::string>& params);
 		void handleNick(Client& client, const std::vector<std::string>& params);
 		void handleUser(Client& client, const std::vector<std::string>& params);
-		void handlePing(Client &client, const std::vector<std::string> &params); // PING
+		void handleQuit(Client& client, const std::vector<std::string>& params);
+		void handlePing(Client &client, const std::vector<std::string>& params);
 	
 		void tryRegister(Client &client);
 		void sendReply(int fd, const std::string& line);
 		void broadcastToChannel(const Channel &channel, const std::string &message, int excludeFd = -1);
 		// Channel commands - JOIN
 		void handleJoin(Client &client, const std::vector<std::string> &params);
+		void sendNumericReply(const Client &client, const std::string &code, const std::string &body);
+
+		//文字列・クライアント検索ヘルパー
+		static std::string	toLower(const std::string &str);
+		Client				*findClientByNick(const std::string &nick);
 
 	public:
 		Server(uint16_t port, const std::string &password);
