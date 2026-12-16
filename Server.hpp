@@ -3,6 +3,7 @@
 
 #include "Client.hpp"
 #include "Message.hpp"
+#include "Channel.hpp"
 
 #include <vector>
 #include <map>
@@ -24,6 +25,7 @@ class Server
 		std::string                 _createdAt;
 		std::vector<struct pollfd> 	_pollFds;
 		std::map<int, Client>		_clients;
+		std::map<std::string, Channel> _channels;		
 
 		Server(const Server &other);
 		Server &operator=(const Server &other);
@@ -69,7 +71,7 @@ class Server
 		
 		void removeClient(int fd);
 		void unregisterPollfd(int fd);
-
+		void removeClientFromChannels(int fd);
 
 		void processMessages(int fd);
 		void broadcast(int authorFd, const std::string &message);
@@ -90,6 +92,9 @@ class Server
 	
 		void tryRegister(Client &client);
 		void sendReply(int fd, const std::string& line);
+		void broadcastToChannel(const Channel &channel, const std::string &message, int excludeFd = -1);
+		// Channel commands - JOIN
+		void handleJoin(Client &client, const std::vector<std::string> &params);
 		void sendNumericReply(const Client &client, const std::string &code, const std::string &body);
 
 		//文字列・クライアント検索ヘルパー

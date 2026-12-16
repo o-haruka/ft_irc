@@ -762,6 +762,8 @@ void Server::removeClient(int fd)
 		// 切断通知するときにidが必要
     // int id = it->second.getId();
 
+	removeClientFromChannels(fd);
+
     // 1. Close socket
     close(fd);
     // 2. Remove client
@@ -778,6 +780,45 @@ void Server::removeClient(int fd)
     //     << " just left\n";
 
     // broadcast(fd, oss.str());
+}
+
+void Server::removeClientFromChannels(int fd)
+{
+    std::map<std::string, Channel>::iterator it;
+
+    it = _channels.begin();
+
+    while (it != _channels.end())
+    {
+        Channel &channel = it->second;
+
+        if (channel.hasMember(fd))
+        {
+            std::cout << "[Channel] Removing fd "
+                      << fd << " from "
+                      << channel.getName()
+                      << std::endl;
+        }
+
+        channel.removeMember(fd);
+        channel.removeInvite(fd);
+
+        if (channel.isEmpty())
+        {
+            std::cout << "[Channel] Deleting empty channel: "
+                      << channel.getName()
+                      << std::endl;
+
+            _channels.erase(it++);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+
+    std::cout << "[Server] Total channels: "
+              << _channels.size() << std::endl;
 }
 
 
@@ -818,7 +859,7 @@ void Server::handleCommand(int fd, const Message& msg) {
         // handle_pong();
         // ! 登録完了後のコマンドはここより下に書く（PING / JOIN / PRIVMSG 等をここに追加）
     } else if (cmd == "JOIN")
-        std::cout << "Execute JOIN" << std::endl;
+		handleJoin(client, params);
     else if (cmd == "PRIVMSG")
         std::cout << "Execute PRIVMSG" << std::endl;
     else if (cmd == "PART")

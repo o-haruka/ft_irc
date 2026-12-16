@@ -8,11 +8,14 @@ SRCS = 	main.cpp \
 		ServerUtils.cpp \
 	   	Client.cpp \
 	   	Message.cpp \
+		Channel.cpp \
 		Commands/PASS.cpp \
 		Commands/NICK.cpp \
 		Commands/USER.cpp \
 		Commands/QUIT.cpp \
 		Commands/registration.cpp \
+		Commands/reply.cpp \
+		Commands/JOIN.cpp
 		Commands/PING.cpp \
 		Commands/reply.cpp
 
