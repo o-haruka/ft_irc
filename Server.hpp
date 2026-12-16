@@ -21,6 +21,7 @@ class Server
 		int							_listenFd;
 		int							_nextId;
 		std::string					_password;
+		std::string                 _createdAt;
 		std::vector<struct pollfd> 	_pollFds;
 		std::map<int, Client>		_clients;
 
@@ -88,6 +89,11 @@ class Server
 	
 		void tryRegister(Client &client);
 		void sendReply(int fd, const std::string& line);
+		void sendNumericReply(const Client &client, const std::string &code, const std::string &body);
+
+		//文字列・クライアント検索ヘルパー
+		static std::string	toLower(const std::string &str);
+		Client				*findClientByNick(const std::string &nick);
 
 	public:
 		Server(uint16_t port, const std::string &password);
