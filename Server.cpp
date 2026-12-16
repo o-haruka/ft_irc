@@ -674,6 +674,10 @@ void Server::processMessages(int fd)
 		// 6. コマンド処理中にクライアントが削除されたら即抜ける
 		if (_clients.find(fd) == _clients.end())
 			return;
+
+        // QUITで切断されたらループを抜ける
+        if (client.isDisconnecting())
+            break;
 	}
 }
 
@@ -723,6 +727,10 @@ void Server::sendData(int fd)
 
     // Remove only the bytes accepted by send()
     buffer.erase(0, bytes);
+
+    // ★ ERROR を最後まで送り切ったこの瞬間に切断する
+    if (buffer.empty() && client.isDisconnecting())
+        removeClient(fd);
 }
 
 // ============================================================
@@ -795,6 +803,8 @@ void Server::handleCommand(int fd, const Message& msg) {
         handleNick(client, params);
     else if (cmd == "USER")
         handleUser(client, params);
+    else if (cmd == "QUIT")
+        handleQuit(client, params);
     else if(!client.isRegistered()){
         // 登録完了前に他コマンド（JOIN や PRIVMSG 等）が来たら 451 で弾く
         // sendReply(fd, ":ft_irc 451 " + target + " :You have not registered");
@@ -813,8 +823,6 @@ void Server::handleCommand(int fd, const Message& msg) {
         std::cout << "Execute PRIVMSG" << std::endl;
     else if (cmd == "PART")
         std::cout << "Execute PART" << std::endl;
-    else if (cmd == "QUIT")
-        std::cout << "Execute QUIT" << std::endl;
     else if (cmd == "KICK")
         std::cout << "Execute KICK" << std::endl;
     else if (cmd == "INVITE")

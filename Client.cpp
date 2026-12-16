@@ -99,75 +99,15 @@ const std::string& Client::getSendBuffer() const {
     return _sendBuffer;
 }
 
-// #include "Client.hpp"
+// ============================================================
+// 5. Disconnect
+// ============================================================
+bool Client::isDisconnecting() const
+{
+    return _disconnecting;
+}
 
-// #include <iostream>
-
-// namespace {
-
-// int failures = 0;
-
-// void check(bool condition, const char* description) {
-//     if (condition) {
-//         std::cout << "[PASS] " << description << std::endl;
-//     } else {
-//         std::cerr << "[FAIL] " << description << std::endl;
-//         ++failures;
-//     }
-// }
-
-// void check_const_buffers(const Client& client) {
-//     check(client.recvBuffer() == "received", "const receive buffer access");
-//     check(client.sendBuffer() == "pending", "const send buffer access");
-// }
-
-// }
-
-// int main() {
-//     Client default_client;
-//     check(default_client.getFd() == -1, "default constructor file descriptor");
-//     check(default_client.getHostname().empty(), "default constructor hostname");
-//     check(default_client.getNickname().empty(), "default constructor nickname");
-//     check(default_client.getUsername().empty(), "default constructor username");
-//     check(default_client.getRealname().empty(), "default constructor realname");
-//     check(!default_client.isAuthenticated(), "default authentication state");
-//     check(!default_client.isRegistered(), "default registration state");
-//     check(default_client.getPrefix() == "!@", "default client prefix");
-//     check(default_client.recvBuffer().empty(), "default receive buffer");
-//     check(default_client.sendBuffer().empty(), "default send buffer");
-
-//     Client client(42, "localhost");
-//     check(client.getFd() == 42, "constructor file descriptor");
-//     check(client.getHostname() == "localhost", "constructor hostname");
-//     check(!client.isAuthenticated(), "constructed authentication state");
-//     check(!client.isRegistered(), "constructed registration state");
-
-//     client.setNickname("haruka");
-//     client.setUsername("user");
-//     client.setRealname("Haruka Omura");
-//     client.setAuthenticated(true);
-//     client.setRegistered(true);
-//     client.recvBuffer() = "received";
-//     client.sendBuffer() = "pending";
-
-//     check(client.getNickname() == "haruka", "nickname setter and getter");
-//     check(client.getUsername() == "user", "username setter and getter");
-//     check(client.getRealname() == "Haruka Omura", "realname setter and getter");
-//     check(client.getPrefix() == "haruka!user@localhost", "client prefix");
-//     check(client.isAuthenticated(), "authentication setter and getter");
-//     check(client.isRegistered(), "registration setter and getter");
-//     check_const_buffers(client);
-
-//     client.setAuthenticated(false);
-//     client.setRegistered(false);
-//     check(!client.isAuthenticated(), "authentication state can be cleared");
-//     check(!client.isRegistered(), "registration state can be cleared");
-
-//     if (failures != 0) {
-//         std::cerr << failures << " Client test(s) failed." << std::endl;
-//         return 1;
-//     }
-
-//     std::cout << "All Client tests passed." << std::endl;
-//     return 0;
-// }
+void Client::setDisconnecting(bool value)
+{
+    _disconnecting = value;
+}
