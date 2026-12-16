@@ -75,7 +75,8 @@ class Server
 
 		void processMessages(int fd);
 		void broadcast(int authorFd, const std::string &message);
-		
+		void broadcastToSharedChannels(int targetFd, const std::string &message, bool includeSelf);
+
 		void handleCommand(int fd, const Message& msg);
 
 		/*=====================================================
@@ -100,6 +101,7 @@ class Server
 		//文字列・クライアント検索ヘルパー
 		static std::string	toLower(const std::string &str);
 		Client				*findClientByNick(const std::string &nick);
+		std::vector<std::string> splitComma(const std::string &str);
 
 	public:
 		Server(uint16_t port, const std::string &password);

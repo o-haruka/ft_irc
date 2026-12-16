@@ -30,3 +30,22 @@ Client *Server::findClientByNick(const std::string &nick)
 	}
 	return NULL;
 }
+
+// ============================================================
+// ヘルパー：パラメータをカンマ区切りで分割 ("#a,#b" -> ["#a", "#b"])
+// ============================================================
+std::vector<std::string> Server::splitComma(const std::string& str) {
+    std::vector<std::string> result;
+    std::string::size_type start = 0;
+
+    while (start <= str.size()) {
+        std::string::size_type pos = str.find(',', start);
+        if (pos == std::string::npos) {
+            result.push_back(str.substr(start));
+            break;
+        }
+        result.push_back(str.substr(start, pos - start));
+        start = pos + 1;
+    }
+    return result;
+}
