@@ -15,9 +15,8 @@ SRCS = 	main.cpp \
 		Commands/QUIT.cpp \
 		Commands/registration.cpp \
 		Commands/reply.cpp \
-		Commands/JOIN.cpp
+		Commands/JOIN.cpp \
 		Commands/PING.cpp \
-		Commands/reply.cpp
 
 
 OBJS = $(SRCS:.cpp=.o)

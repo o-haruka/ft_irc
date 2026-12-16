@@ -755,14 +755,14 @@ void Server::removeClient(int fd)
     std::map<int, Client>::iterator it;
 
     it = _clients.find(fd);
-
+    
     if (it == _clients.end())
         return;
 	
 		// 切断通知するときにidが必要
     // int id = it->second.getId();
-
-	removeClientFromChannels(fd);
+    
+    removeClientFromChannels(fd);
 
     // 1. Close socket
     close(fd);
