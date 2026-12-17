@@ -703,7 +703,13 @@ void Server::sendData(int fd)
 
     // ★ ERROR を最後まで送り切ったこの瞬間に切断する
     if (buffer.empty() && client.isDisconnecting())
-        removeClient(fd);
+	{
+		#ifdef DEBUG
+	    std::cerr << "[Disconnect] isDisconnecting"
+              << " fd: " << fd << std::endl;
+		#endif
+		removeClient(fd);
+	}
 }
 
 // ============================================================
