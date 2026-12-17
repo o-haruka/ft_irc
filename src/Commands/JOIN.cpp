@@ -14,6 +14,25 @@ JOIN <channel> [<key>]
 
 */
 
+/*
+=== 既存チャンネルへのJOIN ===
+
+すでに参加している？		->	処理終了
+hasMember(fd)
+
+招待制なのに未招待? 		-> 473
+isInviteOnly && !isInvited(fd)
+
+keyが設定されて不一致?		-> 475
+hasKey()&&getKey() != key
+
+人数制限に達している?		-> 471
+hasUserLimit() && 人数 >= 上限
+
+addMmeber(fd)		--->>JOIN成功
+
+*/
+
 static bool isValidChannelName(const std::string &name)
 {
 	if (name.size() < 2 || name.size() > 50)
@@ -87,12 +106,50 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 	{
 		Channel &channel = it->second;
 
+		//　重複JOINの防止
 		if (channel.hasMember(fd))
 		{
 			std::cout << "[JOIN] Already a member"
 					  << std::endl;
 			return ;
 		}
+		// +i: 招待制限の確認
+		if (channel.isInviteOnly() && !channel.isInvited(fd))
+		{
+			sendReply(client.getFd(),
+				":ft_irc 473 " + client.getNickname()
+				+ " " + channelName
+				+ " :Cannot join channel (+i)"
+			);
+			return ;
+		}
+		// +k: パスワード条件
+		if (channel.hasKey())
+		{
+			if (params.size() < 2 || params[1] != channel.getKey())
+			{
+				sendReply(
+					client.getFd(),
+					":ft_irc 475 " + client.getNickname()
+					+ " " + channelName
+					+ " :Cannot joint channel (+k)"
+				);
+				return ;
+			}
+		}
+
+		// +l: 人数制限
+		if (channel.hasUserLimit() && channel.memberCount() >= channel.getUserLimit())
+		{
+			sendReply(
+				client.getFd(),
+				":ft_irc 471 " + client.getNickname()
+				+ " " + channelName
+				+ " :Cannot join channel (+l)"
+			);
+			return ;
+		}
+
 		channel.addMember(fd);
 	}
 
