@@ -134,7 +134,7 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 					client.getFd(),
 					":ft_irc 475 " + client.getNickname()
 					+ " " + channelName
-					+ " :Cannot joint channel (+k)"
+					+ " :Cannot join channel (+k)"
 				);
 				return ;
 			}
@@ -155,17 +155,13 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 		channel.addMember(fd);
 	}
 
-
-	// DEBUG 
 	// map内部のChannelオブジェクトを取得
 	Channel &channel = it->second;
 
 	// 5. JOIN通知の生成
-    std::string message =
-        ":" + client.getNickname()
-        + "!" + client.getUsername()
-        + "@" + client.getHostname()
-        + " JOIN " + channel.getName();
+	std::string message =
+		":" + client.getPrefix()
+		+ " JOIN " + channel.getName();
 
     // 6. チャンネルの全メンバーにJOIN通知を配信
 	broadcastToChannel(channel, message);
@@ -181,8 +177,14 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 			+ " :" + channel.getTopic()
 		);
 	}
+    // ========================================================
+    // 8. メンバー一覧の返信（353 RPL_NAMREPLY）
+    //    512バイト制限に対応
+    // ========================================================
+	// 353の固定部分
+    const std::string prefix = ":ft_irc 353 " + client.getNickname()
+								+ " = " + channel.getName() + " :";
 
-	// 8. メンバ一覧の返信(353 R{:+NAMREPLY)
 	std::string names;
 
 	const std::set<int> &members = channel.getMembers();
@@ -196,24 +198,40 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 
 		if (clientIt == _clients.end())
 			continue;
-			
-		if (!names.empty())
-			names += " ";
+        // 追加するニックネームを生成
+        std::string nick;
 
 		if (channel.isOperator(memberFd))
-			names += "@";
+			nick += "@";
 
-		names += clientIt->second.getNickname();
+		nick += clientIt->second.getNickname();
+
+		//　ニックネーム間の空白に必要なバイト数
+		std::size_t separatorLength = names.empty() ? 0 : 1;
+
+		// 追加すると５１０バイトを超える場合、
+		// 現在までのメンバ一覧を送信して空にする
+        if (!names.empty()
+            && prefix.size() + names.size()
+            + separatorLength + nick.size() > MAX_MESSAGE_LENGTH)
+        {
+            sendReply(fd, prefix + names);
+            names.clear();
+        }
+
+        // ニックネーム間に空白を追加
+        if (!names.empty())
+            names += " ";
+
+        names += nick;
 	}
 
-	sendReply(
-		fd,
-		":ft_irc 353 " + client.getNickname()
-		+ " = " + channel.getName()
-		+ " :" + names
-	);
 
-
+    // 最後に残っているメンバー一覧を送信
+    if (!names.empty())
+	{
+		sendReply(fd, prefix + names);
+	}
 	// 9. メンバ一覧の終了通知 (366 RPL_ENDOFNAMES)
 	sendReply(
 		fd,
