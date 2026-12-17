@@ -57,8 +57,6 @@ static bool isValidChannelName(const std::string &name)
 
 void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 {
-	(void)client;
-
 	// 1. 引数の存在確認
 	if (params.empty())
 	{
@@ -72,6 +70,7 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 	// 2. チャンネル名の取得
 	const std::string &channelName = params[0];
 
+
 	if (!isValidChannelName(channelName))
 	{
 		sendReply(client.getFd(),
@@ -81,11 +80,14 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 		return ;
 	}
 
+	// 検索、登録用のキーを小文字に統一
+	const std::string channelKey = toLower(channelName);
+
 	int fd = client.getFd();
 
 	// 3. チャンネルの検索
 	std::map<std::string, Channel>::iterator it;
-	it = _channels.find(channelName);
+	it = _channels.find(channelKey);
 
 	// 新規チャンネルの場合
 	if (it == _channels.end())
@@ -95,7 +97,7 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 		channel.addMember(fd);
 		channel.addOperator(fd);
 
-		std::pair<std::string, Channel> entry(channelName, channel);
+		std::pair<std::string, Channel> entry(channelKey, channel);
 
 		it = _channels.insert(entry).first;
 
