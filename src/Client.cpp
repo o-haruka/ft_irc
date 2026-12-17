@@ -7,13 +7,15 @@
 Client::Client()
     : _fd(-1),
       _authenticated(false),
-      _registered(false) {}
+      _registered(false),
+	  _disconnecting(false) {}
 
 Client::Client(int fd, const std::string &hostname)
     : _fd(fd),
       _hostname(hostname),
       _authenticated(false),
-      _registered(false) {}
+      _registered(false),
+	  _disconnecting(false) {}
 
 Client::~Client() {}
 

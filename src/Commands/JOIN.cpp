@@ -168,6 +168,59 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
     // 6. チャンネルの全メンバーにJOIN通知を配信
 	broadcastToChannel(channel, message);
 
+	// 7. Topicの返信 (332 RPL_TOPIC)  -> 
+	// *** TOPICコマンドが統合されたら動作検証 ***
+	if (!channel.getTopic().empty())
+	{
+		sendReply(
+			fd,
+			":ft_irc 332 " + client.getNickname()
+			+ " " + channel.getName()
+			+ " :" + channel.getTopic()
+		);
+	}
+
+	// 8. メンバ一覧の返信(353 R{:+NAMREPLY)
+	std::string names;
+
+	const std::set<int> &members = channel.getMembers();
+
+	for (std::set<int>::const_iterator memberIt = members.begin(); memberIt != members.end(); ++memberIt)
+	{
+		int memberFd = *memberIt;
+
+		std::map<int, Client>::iterator clientIt;
+		clientIt = _clients.find(memberFd);
+
+		if (clientIt == _clients.end())
+			continue;
+			
+		if (!names.empty())
+			names += " ";
+
+		if (channel.isOperator(memberFd))
+			names += "@";
+
+		names += clientIt->second.getNickname();
+	}
+
+	sendReply(
+		fd,
+		":ft_irc 353 " + client.getNickname()
+		+ " = " + channel.getName()
+		+ " :" + names
+	);
+
+
+	// 9. メンバ一覧の終了通知 (366 RPL_ENDOFNAMES)
+	sendReply(
+		fd,
+		":ft_irc 366 " + client.getNickname()
+		+ " " + channel.getName()
+		+ " :End of /NAMES list"
+	);
+
+
 	std::cout << "[Channel] Name: "
 			  << channel.getName() << std::endl;
 	
