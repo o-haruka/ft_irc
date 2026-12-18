@@ -75,7 +75,6 @@ class Server
 
 		void processMessages(int fd);
 		void broadcast(int authorFd, const std::string &message);
-		void broadcastToSharedChannels(int targetFd, const std::string &message, bool includeSelf);
 
 		void handleCommand(int fd, const Message& msg);
 
@@ -90,13 +89,19 @@ class Server
 		void handleUser(Client& client, const std::vector<std::string>& params);
 		void handleQuit(Client& client, const std::vector<std::string>& params);
 		void handlePing(Client &client, const std::vector<std::string>& params);
-	
+		
 		void tryRegister(Client &client);
+
 		void sendReply(int fd, const std::string& line);
+		void sendNumericReply(const Client &client, const std::string &code, const std::string &body);
 		void broadcastToChannel(const Channel &channel, const std::string &message, int excludeFd = -1);
+		void broadcastToSharedChannels(int targetFd, const std::string &message, bool includeSelf);
+
 		// Channel commands - JOIN
 		void handleJoin(Client &client, const std::vector<std::string> &params);
-		void sendNumericReply(const Client &client, const std::string &code, const std::string &body);
+
+		Channel* validateKickChannel(Client &client, const std::vector<std::string> &params);
+		void handleKick(Client &client, const std::vector<std::string> &params);
 
 		//文字列・クライアント検索ヘルパー
 		static std::string	toLower(const std::string &str);
