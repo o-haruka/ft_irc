@@ -1,7 +1,7 @@
 NAME = ircserv
 
 CXX = c++
-CXXFLAGS = -Wall -Wextra -Werror -std=c++98
+CXXFLAGS = -Wall -Wextra -Werror -std=c++98 -pedantic-errors
 CPPFLAGS = -Iinclude
 
 CMD_DIR = src/Commands
@@ -19,6 +19,7 @@ SRCS = src/main.cpp \
        $(CMD_DIR)/registration.cpp \
        $(CMD_DIR)/reply.cpp \
        $(CMD_DIR)/JOIN.cpp \
+       $(CMD_DIR)/TOPIC.cpp \
        $(CMD_DIR)/KICK.cpp \
        $(CMD_DIR)/PING.cpp
 
@@ -38,10 +39,10 @@ $(NAME): $(OBJS)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) -c $< -o $@
 
 clean:
-	rm -f $(OBJS)
+	$(RM) $(OBJS)
 
 fclean: clean
-	rm -f $(NAME)
+	$(RM) $(NAME)
 
 re: fclean
 	$(MAKE) all
