@@ -844,7 +844,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     else if (cmd == "PART")
         std::cout << "Execute PART" << std::endl;
     else if (cmd == "KICK")
-        std::cout << "Execute KICK" << std::endl;
+        handleKick(client, params);
     else if (cmd == "INVITE")
         std::cout << "Execute INVITE" << std::endl;
     else if (cmd == "TOPIC")
