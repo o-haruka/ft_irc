@@ -64,10 +64,8 @@ Channel *Server::validateKickChannel(Client &client, const std::vector<std::stri
 	return &channel;
 }
 
-#include <iostream>
 void Server::handleKick(Client &client, const std::vector<std::string> &params)
 {
-    std::cout << "[DEBUG] handleKick called, params.size()=" << params.size() << std::endl;
     Channel *channel = validateKickChannel(client, params);
 	if (channel == NULL)
 		return ;
