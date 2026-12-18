@@ -98,6 +98,8 @@ class Server
 		void handleJoin(Client &client, const std::vector<std::string> &params);
 		void sendNumericReply(const Client &client, const std::string &code, const std::string &body);
 
+		void handleTopic(Client &client, const std::vector<std::string> &params);
+
 		//文字列・クライアント検索ヘルパー
 		static std::string	toLower(const std::string &str);
 		Client				*findClientByNick(const std::string &nick);

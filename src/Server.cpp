@@ -848,7 +848,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     else if (cmd == "INVITE")
         std::cout << "Execute INVITE" << std::endl;
     else if (cmd == "TOPIC")
-        std::cout << "Execute TOPIC" << std::endl;
+        handleTopic(client, params);
     else if (cmd == "MODE")
         std::cout << "Execute MODE" << std::endl;
     else

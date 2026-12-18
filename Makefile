@@ -19,7 +19,8 @@ SRCS = src/main.cpp \
        $(CMD_DIR)/registration.cpp \
        $(CMD_DIR)/reply.cpp \
        $(CMD_DIR)/JOIN.cpp \
-       $(CMD_DIR)/PING.cpp
+       $(CMD_DIR)/PING.cpp \
+       $(CMD_DIR)/TOPIC.cpp
 
 OBJS = $(SRCS:.cpp=.o)
 
