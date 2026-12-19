@@ -102,6 +102,8 @@ class Server
 
 		Channel* validateKickChannel(Client &client, const std::vector<std::string> &params);
 		void handleKick(Client &client, const std::vector<std::string> &params);
+		void handleTopic(Client &client, const std::vector<std::string> &params);
+		void handleInvite(const Client &client, const std::vector<std::string> &params);
 
 		void handleTopic(Client &client, const std::vector<std::string> &params);
 
