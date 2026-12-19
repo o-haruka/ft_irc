@@ -2,18 +2,19 @@
 #include "Channel.hpp"
 
 // 書式 :
-// コマンド: INVITE
-// パラメータ: <nickname> <channel>
+// 	コマンド: INVITE
+// 	パラメータ: <nickname> <channel>
 
-//
 // 応答:
-//   RPL_INVITING (341)
-//   ERR_NOSUCHNICK (401)
-//   ERR_NOSUCHCHANNEL (403)
-//   ERR_NOTONCHANNEL (442)
-//   ERR_USERONCHANNEL (443)
-//   ERR_NEEDMOREPARAMS (461)
-//   ERR_CHANOPRIVSNEEDED (482)
+//   RPL_INVITING (341) （招待を送信した旨の通知）
+//   ERR_NOSUCHNICK (401) (対象のユーザーが存在しない)
+//   ERR_NOSUCHCHANNEL (403) （そのようなチャンネルは存在しない）
+//   ERR_NOTONCHANNEL (442) （送信者がそのチャンネルに参加していない）
+//   ERR_USERONCHANNEL (443) （対象ユーザーはすでにそのチャンネルに参加している）
+//   ERR_NEEDMOREPARAMS (461) パラメータが不足している）
+//   ERR_CHANOPRIVSNEEDED (482) （チャンネルオペレーター権限が必要である）
+
+// ＊ INVITEでは成功時の返信は「送信者への 341」と「相手への INVITE」の2通だけ(全員通知ではない)
 
 void Server::handleInvite(const Client &client, const std::vector<std::string> &params)
 {
@@ -39,7 +40,7 @@ void Server::handleInvite(const Client &client, const std::vector<std::string> &
     Channel &channel = it->second;
 
     // 3. 送信者がチャンネルに参加しているか -> 442
-    if(channel.hasMember(fd)){
+    if(!channel.hasMember(fd)){
         sendReply(fd, ":ft_irc 442 " + client.getNickname() + " " + channel.getName() + " :You're not on that channel");
 		return;
     }
@@ -66,10 +67,13 @@ void Server::handleInvite(const Client &client, const std::vector<std::string> &
 		return;
 	}
 
+	//*-------------------------------
+	//* SUCCESS
+	//*-------------------------------
     // 7. 招待リストへ登録
 	channel.addInvite(target->getFd());
 
-	// 8. 送信者へ 341 RPL_INVITING を返信
+	// 8. 送信者へ 341 RPL_INVITING を返信 (例: ft_irc 341 Alice Bob)
 	sendReply(
 		fd,
 		":ft_irc 341 " + client.getNickname()
@@ -77,6 +81,6 @@ void Server::handleInvite(const Client &client, const std::vector<std::string> &
 		+ " " + channel.getName()
 	);
 
-    // 9. 対象ユーザーへ INVITE メッセージを送信（他メンバーには通知しない）
+    // 9. 対象ユーザーへ INVITE メッセージを送信（他メンバーには通知しない） (例: :Alice!user@host INVITE Bob)
 	sendReply(target->getFd(), ":" + client.getPrefix() + " INVITE " + target->getNickname() + " " + channel.getName());
 }
