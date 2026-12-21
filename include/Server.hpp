@@ -115,6 +115,13 @@ class Server
 		void handlePrivmsg(Client &client, const std::vector<std::string> &params);
 		void privmsgToClient(Client &client, const std::string &target, const std::string &text);
 		void privmsgToChannel(Client &client, const std::string &taregt, const std::string &text);
+		
+		//* mode
+		void    handleMode(Client &client, const std::vector<std::string> &params);
+		Channel *resolveModeChannel(Client &client, const std::vector<std::string> &params);
+		bool    hasModePermission(Client &client, const Channel &channel);
+		Client  *resolveModeTarget(Client &client, const Channel &channel,
+			const std::vector<std::string> &params, std::size_t &paramIndex);
 
 		//文字列・クライアント検索ヘルパー
 		static std::string	toLower(const std::string &str);

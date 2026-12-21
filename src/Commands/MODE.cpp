@@ -36,9 +36,21 @@ namespace {
 		ModeChanges() : lastSign('\0') {}
 	};
 
+	void        appendModeChange(ModeChanges &changes, bool adding, char mode, const std::string &arg = "");
+	std::string buildModeBroadcast(const Client &client, const Channel &channel, const ModeChanges &changes);
+	bool        parsePositiveLimit(const std::string &str, std::size_t &outLimit);
+	std::string sizeToString(std::size_t value);
+}
+
+
+// =========================================================================
+// ファイル内ヘルパー本体（各モード適用・変更記録・変換）
+// =========================================================================
+namespace
+{
 	// 引数なしのモード i, t, -k, -l
 	// 引数ありのモード +k, +l, +o, -o (例)+k(第3引数) secret(第4引数)
-	void appendModeChange(ModeChanges &changes, bool adding, char mode, const std::string &arg = "") {
+	void appendModeChange(ModeChanges &changes, bool adding, char mode, const std::string &arg) {
 		char sign = adding ? '+' : '-';
 
 		// 符号が変わった時だけ符号を書き足す
@@ -51,7 +63,27 @@ namespace {
 		if(!arg.empty())
 			changes.args.push_back(arg);
 	}
-	
+
+	// changes に溜めたメモから、チャンネル全員へ配信する1本のメッセージ文字列を完成させる関数
+	std::string buildModeBroadcast(const Client &client, const Channel &channel, const ModeChanges &changes) {
+		//   ":<送信者プレフィックス> MODE <チャンネル名> <変更フラグ>"
+		//例) :Alice!alice@localhost MODE #test +ik-l
+		std::string msg = 	":" + client.getPrefix()
+								+ " MODE "
+								+ channel.getName()
+								+ " "
+								+ changes.modeFlags;
+		
+		// modeの引数をスペース区切りで末尾に追加
+		for (std::size_t i = 0; i < changes.args.size(); ++i)
+			msg += " " + changes.args[i];
+
+		//完成系 
+		// 引数なし ":Alice!alice@localhost MODE #test +it"
+		// 引数あり ":Alice!alice@localhost MODE #test +iko-l secret Bob"
+		return msg;
+	}
+
 	bool parsePositiveLimit(const std::string &limitStr, std::size_t &limitResult)
 	{
 		if (limitStr.empty())
@@ -86,81 +118,62 @@ namespace {
 		return oss.str(); //バッファに溜まった中身を std::string として取り出して返す
 	}
 
-	// パスワード（キー）を設定・解除する
-	void applyModeKey(Channel &channel, bool adding,
-		const std::vector<std::string> &params, std::size_t &paramIndex,
-		ModeChanges &changes) {
-		if(adding){
-			if (!(paramIndex < params.size())) //引数が足りない場合
-				return;
-
-			const std::string &key = params[paramIndex++];
-			//すでに同じパスワードが設定済みの場合（変化がないので無駄な配信を防ぐ）
-			if(key.empty() || (channel.hasKey() && channel.getKey() == key))
-				return;
-			channel.setKey(key);
-			appendModeChange(changes, true, 'k', key);
-		} else {
-			if (!channel.hasKey())
-				return ;
-			channel.clearKey();
-			appendModeChange(changes, false, 'k');
-		}
+	void processModeI(Channel &channel, bool adding, ModeChanges &changes)
+	{
+		if (channel.applyModeI(adding))
+			appendModeChange(changes, adding, 'i');
 	}
 
-	// 人数制限（+l / -l）を設定・解除する
-	void applyModeLimit(Channel &channel, bool adding,
+	void processModeT(Channel &channel, bool adding, ModeChanges &changes)
+	{
+		if (channel.applyModeT(adding))
+			appendModeChange(changes, adding, 't');
+	}
+
+	void processModeK(Channel &channel, bool adding,
 		const std::vector<std::string> &params, std::size_t &paramIndex,
 		ModeChanges &changes)
 	{
-		if(adding) {
-			if (!(paramIndex < params.size()))
-				return;
-
-			const std::string &limitStr = params[paramIndex++];
-			std::size_t limit = 0;
-			if(!parsePositiveLimit(limitStr, limit))
-				return;
-
-			// すでに上限人数が設定されていて、なおかつ同じ人数の場合（変化がないので無駄な配信を防ぐ）
-			if(channel.hasUserLimit() && channel.getUserLimit() == limit)
-				return;
-
-			// 上限をセット
-			channel.setUserLimit(limit);
-
-			appendModeChange(changes, true, 'l', sizeToString(limit));
-		}
-		else
+		if (!adding)
 		{
-			if(!channel.hasUserLimit())
-				return;
-			channel.clearUserLimit();
-			appendModeChange(changes, false, 'l');
+			if (channel.applyModeK(false, ""))
+				appendModeChange(changes, false, 'k');
+			return ;
 		}
+		if (paramIndex >= params.size())
+			return ;
+		const std::string &key = params[paramIndex++];
+		if (channel.applyModeK(true, key))
+			appendModeChange(changes, true, 'k', key);
 	}
 
-	// changes に溜めたメモから、チャンネル全員へ配信する1本のメッセージ文字列を完成させる関数
-	std::string buildModeBroadcast(const Client &client, const Channel &channel, const ModeChanges &changes) {
-		//   ":<送信者プレフィックス> MODE <チャンネル名> <変更フラグ>"
-		//例) :Alice!alice@localhost MODE #test +ik-l
-		std::string msg = 	":" + client.getPrefix()
-								+ " MODE "
-								+ channel.getName()
-								+ " "
-								+ changes.modeFlags;
-		
-		// modeの引数をスペース区切りで末尾に追加
-		for (std::size_t i = 0; i < changes.args.size(); ++i)
-			msg += " " + changes.args[i];
+	void processModeL(Channel &channel, bool adding,
+		const std::vector<std::string> &params, std::size_t &paramIndex,
+		ModeChanges &changes)
+	{
+		if (!adding)
+		{
+			if (channel.applyModeL(false, 0))
+				appendModeChange(changes, false, 'l');
+			return ;
+		}
+		if (paramIndex >= params.size())
+			return ;
+		std::size_t limit = 0;
+		if (parsePositiveLimit(params[paramIndex++], limit)
+			&& channel.applyModeL(true, limit))
+			appendModeChange(changes, true, 'l', sizeToString(limit));
+	}
 
-		//完成系 
-		// 引数なし ":Alice!alice@localhost MODE #test +it"
-		// 引数あり ":Alice!alice@localhost MODE #test +iko-l secret Bob"
-		return msg;
+	void processModeO(Channel &channel, bool adding, Client *target,
+		ModeChanges &changes)
+	{
+		if (target == NULL)
+			return ;
+		if (channel.applyModeO(target->getFd(), adding))
+			appendModeChange(changes, adding, 'o', target->getNickname());
 	}
 }
-
 
 // =========================================================================
 // Server 側ヘルパー（事前チェック・権限確認・オペレーター変更）
@@ -219,35 +232,25 @@ bool Server::hasModePermission(Client &client, const Channel &channel){
 	return true;
 }
 
-// オペレーター権限を付与・剥奪する
-//	? なぜ無名namespaceではなくServer::のメンバ関数なのか？
-//	→ この関数の中では Server が持つ findClientByNick（ユーザー検索）と sendReply（441 エラー送信）を呼び出す必要があるため
-bool Server::applyModeOperator(Client &client, Channel &channel, bool adding,
-			const std::string &targetNick, std::string &resolvedNick) {
+Client *Server::resolveModeTarget(Client &client, const Channel &channel,
+	const std::vector<std::string> &params, std::size_t &paramIndex)
+{
+	if (paramIndex >= params.size())
+		return NULL;
+
+	const std::string &targetNick = params[paramIndex++];
 	Client *target = findClientByNick(targetNick);
-	if(target == NULL || !channel.hasMember(target->getFd())) {
+	if (target == NULL || !channel.hasMember(target->getFd()))
+	{
 		sendReply(
 			client.getFd(),
 			":ft_irc 441 " + client.getNickname()
 			+ " " + targetNick + " " + channel.getName()
 			+ " :They aren't on that channel"
 		);
-		return false;
+		return NULL;
 	}
-
-	int targetFd = target->getFd();
-	if(adding){
-		if(channel.isOperator(targetFd))
-			return false;
-		channel.addOperator(targetFd);
-	} else {
-		if(!channel.isOperator(targetFd))
-			return false;
-		channel.removeOperator(targetFd);
-	}
-
-	resolvedNick = target->getNickname();
-	return true;
+	return target;
 }
 
 // =========================================================================
@@ -284,41 +287,13 @@ void Server::handleMode(Client &client, const std::vector<std::string> &params)
 		char modeChar = modeStr[i];
 
 		switch (modeChar) {
-			case '+':
-				adding = true;
-				break;
-			case '-':
-				adding = false;
-				break;
-			case 'i':
-				if (channel->isInviteOnly() != adding)
-				{
-					channel->setInviteOnly(adding);
-					appendModeChange(changes, adding, 'i');
-				}
-				break ;
-			case 't':
-				if(channel->isTopicRestricted() != adding)
-				{
-					channel->setTopicRestricted(adding);
-					appendModeChange(changes, adding, 't');
-				}
-				break;
-			case 'k':
-				applyModeKey(*channel, adding, params, paramIndex, changes);
-				break;
-			case 'l':
-				applyModeLimit(*channel, adding, params, paramIndex, changes);
-				break;
-			case 'o':
-				if (paramIndex < params.size()) //引数が足りている場合
-				{
-					const std::string &targetNick = params[paramIndex++];
-					std::string resolveNick; //applyModeOperator から 「正式な表記のニックネーム」を受け取るための空箱(例 `MODE #test +o bob`と打った場合でも、配信メッセージには正式な Bob を使う)
-					if(applyModeOperator(client, *channel, adding, targetNick, resolveNick))
-					appendModeChange(changes, adding, 'o', resolveNick);
-				}
-				break;
+			case '+': adding = true; break;
+			case '-': adding = false; break;
+			case 'i': processModeI(*channel, adding, changes); break;
+			case 't': processModeT(*channel, adding, changes); break;
+			case 'k': processModeK(*channel, adding, params, paramIndex, changes); break;
+			case 'l': processModeL(*channel, adding, params, paramIndex, changes); break;
+			case 'o': processModeO(*channel, adding, resolveModeTarget(client, *channel, params, paramIndex), changes); break;
 			default:
 				// + / - でもなく、課題で対応する5つのモード（i, t, k, l, o）でもない文字（例：+m や +b や +z）が来たとき
 				sendReply(

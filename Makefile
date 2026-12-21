@@ -24,7 +24,8 @@ SRCS = src/main.cpp \
        $(CMD_DIR)/INVITE.cpp \
        $(CMD_DIR)/PING.cpp \
        $(CMD_DIR)/PART.cpp \
-       $(CMD_DIR)/PRIVMSG.cpp  
+       $(CMD_DIR)/PRIVMSG.cpp \
+       $(CMD_DIR)/MODE.cpp
 
 OBJS = $(SRCS:.cpp=.o)
 

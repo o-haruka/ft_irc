@@ -850,7 +850,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     else if (cmd == "TOPIC")
         handleTopic(client, params);
     else if (cmd == "MODE")
-        std::cout << "Execute MODE" << std::endl;
+        handleMode(client, params);
     else
         std::cout << "Unknown command: " << cmd << std::endl;
 }
