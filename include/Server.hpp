@@ -99,6 +99,8 @@ class Server
 
 		// Channel commands - JOIN
 		void handleJoin(Client &client, const std::vector<std::string> &params);
+		void joinChannel(Client &client, const std::string &channelName, const std::string &key);
+		void sendNames(const Client &client, const Channel &channel);
 
 		Channel* validateKickChannel(Client &client, const std::vector<std::string> &params);
 		void handleKick(Client &client, const std::vector<std::string> &params);
