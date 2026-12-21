@@ -21,7 +21,8 @@ SRCS = src/main.cpp \
        $(CMD_DIR)/JOIN.cpp \
        $(CMD_DIR)/TOPIC.cpp \
        $(CMD_DIR)/KICK.cpp \
-       $(CMD_DIR)/PING.cpp
+       $(CMD_DIR)/PING.cpp \
+       $(CMD_DIR)/PART.cpp	   
 
 OBJS = $(SRCS:.cpp=.o)
 

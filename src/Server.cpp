@@ -842,7 +842,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     else if (cmd == "PRIVMSG")
         std::cout << "Execute PRIVMSG" << std::endl;
     else if (cmd == "PART")
-        std::cout << "Execute PART" << std::endl;
+        handlePart(client, params);
     else if (cmd == "KICK")
         handleKick(client, params);
     else if (cmd == "INVITE")

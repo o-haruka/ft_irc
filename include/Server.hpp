@@ -102,6 +102,10 @@ class Server
 		void joinChannel(Client &client, const std::string &channelName, const std::string &key);
 		void sendNames(const Client &client, const Channel &channel);
 
+		// Channel commands - PART
+		void handlePart(Client &client, const std::vector<std::string> &params);
+		void partChannel(Client &client, const std::string &channelName, const std::string &reason);
+
 		Channel* validateKickChannel(Client &client, const std::vector<std::string> &params);
 		void handleKick(Client &client, const std::vector<std::string> &params);
 
