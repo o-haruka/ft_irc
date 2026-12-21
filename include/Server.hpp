@@ -99,13 +99,22 @@ class Server
 
 		// Channel commands - JOIN
 		void handleJoin(Client &client, const std::vector<std::string> &params);
+		void joinChannel(Client &client, const std::string &channelName, const std::string &key);
+		void sendNames(const Client &client, const Channel &channel);
+
+		// Channel commands - PART
+		void handlePart(Client &client, const std::vector<std::string> &params);
+		void partChannel(Client &client, const std::string &channelName, const std::string &reason);
 
 		Channel* validateKickChannel(Client &client, const std::vector<std::string> &params);
 		void handleKick(Client &client, const std::vector<std::string> &params);
 		void handleTopic(Client &client, const std::vector<std::string> &params);
 		void handleInvite(const Client &client, const std::vector<std::string> &params);
 
-		void handleTopic(Client &client, const std::vector<std::string> &params);
+		// Channel commands - PRIVMSG
+		void handlePrivmsg(Client &client, const std::vector<std::string> &params);
+		void privmsgToClient(Client &client, const std::string &target, const std::string &text);
+		void privmsgToChannel(Client &client, const std::string &taregt, const std::string &text);
 
 		//文字列・クライアント検索ヘルパー
 		static std::string	toLower(const std::string &str);
