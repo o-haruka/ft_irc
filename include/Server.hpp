@@ -105,6 +105,11 @@ class Server
 
 		void handleTopic(Client &client, const std::vector<std::string> &params);
 
+		// Channel commands - PRIVMSG
+		void handlePrivmsg(Client &client, const std::vector<std::string> &params);
+		void privmsgToClient(Client &client, const std::string &target, const std::string &text);
+		void privmsgToChannel(Client &client, const std::string &taregt, const std::string &text);
+
 		//文字列・クライアント検索ヘルパー
 		static std::string	toLower(const std::string &str);
 		Client				*findClientByNick(const std::string &nick);

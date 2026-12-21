@@ -840,7 +840,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     } else if (cmd == "JOIN")
 		handleJoin(client, params);
     else if (cmd == "PRIVMSG")
-        std::cout << "Execute PRIVMSG" << std::endl;
+		handlePrivmsg(client, params);
     else if (cmd == "PART")
         std::cout << "Execute PART" << std::endl;
     else if (cmd == "KICK")
