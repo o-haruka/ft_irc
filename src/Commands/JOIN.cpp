@@ -74,8 +74,8 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 	if (!isValidChannelName(channelName))
 	{
 		sendReply(client.getFd(),
-				":ft_irc 476 " + client.getNickname()
-				+ " " + channelName + " :Bad channel Mask"
+				":ft_irc 403 " + client.getNickname()
+				+ " " + channelName + " :No such channel"
 			);
 		return ;
 	}
