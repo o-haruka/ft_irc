@@ -30,6 +30,14 @@ Client *Server::findClientByNick(const std::string &nick)
 	}
 	return NULL;
 }
+// チャンネル名から Channel を検索（大小文字を区別しない）
+Channel *Server::findChannel(const std::string &name)
+{
+	std::map<std::string, Channel>::iterator it = _channels.find(toLower(name));
+	if (it == _channels.end())
+		return NULL;
+	return &it->second;
+}
 
 // ============================================================
 // ヘルパー：パラメータをカンマ区切りで分割 ("#a,#b" -> ["#a", "#b"])

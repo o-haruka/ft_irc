@@ -1,6 +1,7 @@
 #include "Colors.hpp"
 #include "Server.hpp"
 #include "Message.hpp"
+#include "Commands.hpp"
 
 #include <iostream>
 #include <sstream>
@@ -850,7 +851,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     else if (cmd == "TOPIC")
         handleTopic(client, params);
     else if (cmd == "MODE")
-        handleMode(client, params);
+        Commands::mode(*this, client, params);
     else
         std::cout << "Unknown command: " << cmd << std::endl;
 }

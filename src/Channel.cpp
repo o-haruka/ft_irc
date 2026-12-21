@@ -321,71 +321,7 @@ void Channel::clearUserLimit()
 }
 
 // ============================================================
-// 7. MODE
-// ============================================================
-bool Channel::applyModeI(bool enable)
-{
-	if (_inviteOnly == enable)
-		return false;
-	_inviteOnly = enable;
-	return true;
-}
-
-bool Channel::applyModeT(bool enable)
-{
-	if (_topicRestricted == enable)
-		return false;
-	_topicRestricted = enable;
-	return true;
-}
-
-bool Channel::applyModeK(bool enable, const std::string &key)
-{
-	if (!enable)
-	{
-		if (!hasKey())
-			return false;
-		clearKey();
-		return true;
-	}
-	if (key.empty() || (hasKey() && _key == key))
-		return false;
-	setKey(key);
-	return true;
-}
-
-bool Channel::applyModeL(bool enable, size_t limit)
-{
-	if (!enable)
-	{
-		if (!hasUserLimit())
-			return false;
-		clearUserLimit();
-		return true;
-	}
-	if (limit == 0 || (hasUserLimit() && _userLimit == limit))
-		return false;
-	setUserLimit(limit);
-	return true;
-}
-
-bool Channel::applyModeO(int fd, bool enable)
-{
-	if (enable)
-	{
-		if (!hasMember(fd) || isOperator(fd))
-			return false;
-		addOperator(fd);
-		return true;
-	}
-	if (!isOperator(fd))
-		return false;
-	removeOperator(fd);
-	return true;
-}
-
-// ============================================================
-// 8. Mode String
+// 7. Mode String
 // ============================================================
 std::string Channel::getModeString() const {
   std::string modes = "+";

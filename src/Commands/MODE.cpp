@@ -2,6 +2,7 @@
 // Command: MODE
 //   Parameters: <target> [<modestring> [<mode arguments>...]]
 
+#include "Commands.hpp"
 #include "Server.hpp"
 #include <cctype>
 #include <limits>
@@ -29,288 +30,309 @@
 
 namespace {
 	struct ModeChanges {
-		std::string					modeFlags; //モード文字と符号（+ / -）を並べて貯める文字列 初期値: 空文字, 適用後:"+it-k" 
+		std::string					flags; //モード文字と符号（+ / -）を並べて貯める文字列 初期値: 空文字, 適用後:"+it-k" 
 		char 						lastSign; //modeFlags へ書き込んだ符号が '+' だったか '-' だったかを覚えておく変数
 		std::vector<std::string>	args; //modeの引数リスト 例) {"secret", "Bob"}
 
 		ModeChanges() : lastSign('\0') {}
 	};
 
+	// 変更記録・文字列/数値ユーティリティ
 	void        appendModeChange(ModeChanges &changes, bool adding, char mode, const std::string &arg = "");
 	std::string buildModeBroadcast(const Client &client, const Channel &channel, const ModeChanges &changes);
 	bool        parsePositiveLimit(const std::string &str, std::size_t &outLimit);
 	std::string sizeToString(std::size_t value);
+
+	// 事前チェック（461 / User mode無視 / 403 / 442 / 482）
+	Channel     *resolveChannel(Server &server, Client &client,
+	                const std::vector<std::string> &params);
+	bool        hasPermission(Server &server, Client &client,
+	                const Channel &channel);
+
+	// 各モードの適用 I/T/K/L/O （実際に変化があれば true を返す）
+	bool        applyModeI(Channel &channel, bool adding);
+	bool        applyModeT(Channel &channel, bool adding);
+	bool        applyModeK(Channel &channel, bool adding,
+	                const std::vector<std::string> &params, std::size_t &argIdx,
+	                std::string &appliedArg);
+	bool        applyModeL(Channel &channel, bool adding,
+	                const std::vector<std::string> &params, std::size_t &argIdx,
+	                std::string &appliedArg);
+	bool        applyModeO(Server &server, Client &client, Channel &channel,
+	                bool adding, const std::vector<std::string> &params,
+	                std::size_t &argIdx, std::string &appliedArg);
 }
 
-
-// =========================================================================
-// ファイル内ヘルパー本体（各モード適用・変更記録・変換）
-// =========================================================================
 namespace
 {
-	// 引数なしのモード i, t, -k, -l
-	// 引数ありのモード +k, +l, +o, -o (例)+k(第3引数) secret(第4引数)
-	void appendModeChange(ModeChanges &changes, bool adding, char mode, const std::string &arg) {
+	// =====================================================================
+	// 変更記録・文字列/数値ユーティリティ
+	// =====================================================================
+	void appendModeChange(ModeChanges &changes, bool adding, char mode,
+		const std::string &arg)
+	{
 		char sign = adding ? '+' : '-';
-
-		// 符号が変わった時だけ符号を書き足す
-		if(changes.lastSign != sign){
-			changes.modeFlags += sign;
+		if (changes.lastSign != sign)
+		{
+			changes.flags += sign;
 			changes.lastSign = sign;
 		}
-
-		changes.modeFlags += mode;
-		if(!arg.empty())
+		changes.flags += mode;
+		if (!arg.empty())
 			changes.args.push_back(arg);
 	}
 
-	// changes に溜めたメモから、チャンネル全員へ配信する1本のメッセージ文字列を完成させる関数
-	std::string buildModeBroadcast(const Client &client, const Channel &channel, const ModeChanges &changes) {
-		//   ":<送信者プレフィックス> MODE <チャンネル名> <変更フラグ>"
-		//例) :Alice!alice@localhost MODE #test +ik-l
-		std::string msg = 	":" + client.getPrefix()
-								+ " MODE "
-								+ channel.getName()
-								+ " "
-								+ changes.modeFlags;
-		
-		// modeの引数をスペース区切りで末尾に追加
+	std::string buildModeBroadcast(const Client &client, const Channel &channel,
+		const ModeChanges &changes)
+	{
+		std::string msg = ":" + client.getPrefix()
+			+ " MODE " + channel.getName()
+			+ " " + changes.flags;
 		for (std::size_t i = 0; i < changes.args.size(); ++i)
 			msg += " " + changes.args[i];
-
-		//完成系 
-		// 引数なし ":Alice!alice@localhost MODE #test +it"
-		// 引数あり ":Alice!alice@localhost MODE #test +iko-l secret Bob"
 		return msg;
 	}
 
-	bool parsePositiveLimit(const std::string &limitStr, std::size_t &limitResult)
+	bool parsePositiveLimit(const std::string &str, std::size_t &outLimit)
 	{
-		if (limitStr.empty())
+		if (str.empty())
 			return false;
 
 		std::size_t value = 0;
-		const std::size_t maxLimit = std::numeric_limits<std::size_t>::max();
-		for (std::size_t i = 0; i < limitStr.size(); ++i)
+		const std::size_t maxVal = std::numeric_limits<std::size_t>::max();
+		for (std::size_t i = 0; i < str.size(); ++i)
 		{
-			if (!std::isdigit(static_cast<unsigned char>(limitStr[i])))
+			unsigned char ch = static_cast<unsigned char>(str[i]);
+			if (!std::isdigit(ch))
 				return false;
-			
-			// 文字 '0'〜'9' を数値 0〜9 に変換
-			std::size_t digit = static_cast<std::size_t>(limitStr[i] - '0');
-			if (value > (maxLimit - digit) / 10)
+			std::size_t digit = static_cast<std::size_t>(ch - '0');
+			if (value > (maxVal - digit) / 10)
 				return false;
 			value = value * 10 + digit;
 		}
 		if (value == 0)
 			return false;
 
-		limitResult = value;
+		outLimit = value;
 		return true;
 	}
 
-	// 数値を文字列に戻して記録する
-	// 0010 と先頭にゼロを付けて打った場合でも、数値 10 から作り直すことで、全員へ配信される表記がきれいな "10" に揃う
 	std::string sizeToString(std::size_t value)
 	{
-		std::ostringstream oss; //メモリ上の文字列バッファ（書き込み専用のストリーム）を作る
-		oss << value; //数値 value を文字列としてバッファに流し込む（std::cout << value と同じ感覚）
-		return oss.str(); //バッファに溜まった中身を std::string として取り出して返す
+		std::ostringstream oss;
+		oss << value;
+		return oss.str();
 	}
 
-	void processModeI(Channel &channel, bool adding, ModeChanges &changes)
+	// =========================================================================
+	// 事前チェック（461 / User mode無視 / 403 / 442 / 482）
+	// =========================================================================
+	Channel *resolveChannel(Server &server, Client &client,
+		const std::vector<std::string> &params)
 	{
-		if (channel.applyModeI(adding))
-			appendModeChange(changes, adding, 'i');
+		int fd = client.getFd();
+
+		if (params.empty())
+		{
+			server.sendReply(fd, ":ft_irc 461 " + client.getNickname() + " MODE :Not enough parameters");
+			return NULL;
+		}
+
+		const std::string &target = params[0];
+		if (target.empty() || target[0] != '#')
+			return NULL;
+
+		Channel *channel = server.findChannel(target);
+		if (channel == NULL)
+		{
+			server.sendReply(fd, ":ft_irc 403 " + client.getNickname() + " " + target + " :No such channel");
+			return NULL;
+		}
+		return channel;
 	}
 
-	void processModeT(Channel &channel, bool adding, ModeChanges &changes)
+	bool hasPermission(Server &server, Client &client, const Channel &channel)
 	{
-		if (channel.applyModeT(adding))
-			appendModeChange(changes, adding, 't');
+		int fd = client.getFd();
+
+		if (!channel.hasMember(fd))
+		{
+			server.sendReply(fd, ":ft_irc 442 " + client.getNickname() + " " + channel.getName() + " :You're not on that channel");
+			return false;
+		}
+		if (!channel.isOperator(fd))
+		{
+			server.sendReply(fd, ":ft_irc 482 " + client.getNickname() + " " + channel.getName() + " :You're not channel operator");
+			return false;
+		}
+		return true;
 	}
 
-	void processModeK(Channel &channel, bool adding,
-		const std::vector<std::string> &params, std::size_t &paramIndex,
-		ModeChanges &changes)
+	// =====================================================================
+	// 各モードの適用 I/T/K/L/O （実際に変化があれば true を返す）
+	// =====================================================================
+	bool applyModeI(Channel &channel, bool adding)
+	{
+		if (channel.isInviteOnly() == adding)
+			return false;
+		channel.setInviteOnly(adding);
+		return true;
+	}
+
+	bool applyModeT(Channel &channel, bool adding)
+	{
+		if (channel.isTopicRestricted() == adding)
+			return false;
+		channel.setTopicRestricted(adding);
+		return true;
+	}
+
+	bool applyModeK(Channel &channel, bool adding,
+		const std::vector<std::string> &params, std::size_t &argIdx,
+		std::string &appliedArg)
 	{
 		if (!adding)
 		{
-			if (channel.applyModeK(false, ""))
-				appendModeChange(changes, false, 'k');
-			return ;
+			if (!channel.hasKey())
+				return false;
+			channel.clearKey();
+			return true;
 		}
-		if (paramIndex >= params.size())
-			return ;
-		const std::string &key = params[paramIndex++];
-		if (channel.applyModeK(true, key))
-			appendModeChange(changes, true, 'k', key);
+		if (argIdx >= params.size())
+			return false;
+
+		const std::string &key = params[argIdx];
+		argIdx++;
+		if (key.empty() || (channel.hasKey() && channel.getKey() == key))
+			return false;
+
+		channel.setKey(key);
+		appliedArg = key;
+		return true;
 	}
 
-	void processModeL(Channel &channel, bool adding,
-		const std::vector<std::string> &params, std::size_t &paramIndex,
-		ModeChanges &changes)
+	bool applyModeL(Channel &channel, bool adding,
+		const std::vector<std::string> &params, std::size_t &argIdx,
+		std::string &appliedArg)
 	{
 		if (!adding)
 		{
-			if (channel.applyModeL(false, 0))
-				appendModeChange(changes, false, 'l');
-			return ;
+			if (!channel.hasUserLimit())
+				return false;
+			channel.clearUserLimit();
+			return true;
 		}
-		if (paramIndex >= params.size())
-			return ;
+		if (argIdx >= params.size())
+			return false;
+
+		const std::string &limitStr = params[argIdx];
+		argIdx++;
 		std::size_t limit = 0;
-		if (parsePositiveLimit(params[paramIndex++], limit)
-			&& channel.applyModeL(true, limit))
-			appendModeChange(changes, true, 'l', sizeToString(limit));
+		if (!parsePositiveLimit(limitStr, limit))
+			return false;
+		if (channel.hasUserLimit() && channel.getUserLimit() == limit)
+			return false;
+
+		channel.setUserLimit(limit);
+		appliedArg = sizeToString(limit);
+		return true;
 	}
 
-	void processModeO(Channel &channel, bool adding, Client *target,
-		ModeChanges &changes)
+	bool applyModeO(Server &server, Client &client, Channel &channel,
+		bool adding, const std::vector<std::string> &params,
+		std::size_t &argIdx, std::string &appliedArg)
 	{
-		if (target == NULL)
-			return ;
-		if (channel.applyModeO(target->getFd(), adding))
-			appendModeChange(changes, adding, 'o', target->getNickname());
+		if (argIdx >= params.size())
+			return false;
+
+		const std::string &targetNick = params[argIdx];
+		argIdx++;
+		Client *target = server.findClientByNick(targetNick);
+		if (target == NULL || !channel.hasMember(target->getFd()))
+		{
+			server.sendReply(
+				client.getFd(),
+				":ft_irc 441 " + client.getNickname()
+				+ " " + targetNick + " " + channel.getName()
+				+ " :They aren't on that channel"
+			);
+			return false;
+		}
+
+		int targetFd = target->getFd();
+		if (channel.isOperator(targetFd) == adding)
+			return false;
+
+		if (adding)
+			channel.addOperator(targetFd);
+		else
+			channel.removeOperator(targetFd);
+
+		appliedArg = target->getNickname();
+		return true;
 	}
-}
-
-// =========================================================================
-// Server 側ヘルパー（事前チェック・権限確認・オペレーター変更）
-// =========================================================================
-Channel *Server::resolveModeChannel(Client &client, const std::vector<std::string> &params) {
-	int fd = client.getFd();
-
-	// 1. 引数はあるか？(paramsが空でない)
-	if(params.empty()){
-		sendReply(fd, ":ft_irc 461 " + client.getNickname() + " MODE :Not enough parameters");
-		return NULL;
-	}
-
-	// 2. target は '#' で始まるか？ (チャンネル宛てか)
-	const std::string &channelName = params[0];
-	if(channelName.empty() || channelName[0] != '#')
-		return NULL;
-
-	// 3. チャンネルは存在するか？ (_channels に見つかる)
-	const std::string channelKey = toLower(channelName);
-	std::map<std::string, Channel>::iterator it = _channels.find(channelKey);
-	if (it == _channels.end()){
-		sendReply(
-			fd,
-			":ft_irc 403 " + client.getNickname()
-			+ " " + channelName + " :No such channel"
-		);
-		return NULL;
-	}
-	return &it->second;
-}
-
-//このユーザーがモードを変更する権限があるか？」を true / false で返す
-bool Server::hasModePermission(Client &client, const Channel &channel){
-	int fd = client.getFd();
-	
-	// 5. 本人は参加中か？(hasMemberがtrue)
-	if(!channel.hasMember(fd)) {
-		sendReply(
-			fd,
-			":ft_irc 442 " + client.getNickname()
-			+ " " + channel.getName() + " :You're not on that channel"
-		);
-		return false;
-	}
-
-	// 6. 本人はオペレーターか？(isOperator が true)
-	if(!channel.isOperator(fd)){
-		sendReply(
-			fd,
-			":ft_irc 482 " + client.getNickname()
-			+ " " + channel.getName() + " :You're not channel operator"
-		);
-		return false;
-	}
-	return true;
-}
-
-Client *Server::resolveModeTarget(Client &client, const Channel &channel,
-	const std::vector<std::string> &params, std::size_t &paramIndex)
-{
-	if (paramIndex >= params.size())
-		return NULL;
-
-	const std::string &targetNick = params[paramIndex++];
-	Client *target = findClientByNick(targetNick);
-	if (target == NULL || !channel.hasMember(target->getFd()))
-	{
-		sendReply(
-			client.getFd(),
-			":ft_irc 441 " + client.getNickname()
-			+ " " + targetNick + " " + channel.getName()
-			+ " :They aren't on that channel"
-		);
-		return NULL;
-	}
-	return target;
 }
 
 // =========================================================================
 // メイン処理：MODE <target> [<modestring> [<mode arguments>...]]
 // =========================================================================
-// 例) MODE #test +ok Bob secret
-// params[0]："#test"（対象チャンネル）
-// params[1]："+ok"（変更するモード文字列）
-// params[2]："Bob"（モードの引数1）
-// params[3]："secret"（モードの引数2）
-void Server::handleMode(Client &client, const std::vector<std::string> &params)
+namespace Commands
 {
-	Channel *channel = resolveModeChannel(client, params);
-	if(channel == NULL)
-		return;
+	void mode(Server &server, Client &client,
+		const std::vector<std::string> &params)
+	{
+		Channel *channel = resolveChannel(server, client, params);
+		if (channel == NULL)
+			return ;
 
-	// modestring が無ければ現在のモードを返す（324）
-	if(params.size() == 1){
-		sendReply(client.getFd(), ":ft_irc 324 " + client.getNickname() + " " + channel->getName() + " " + channel->getModeString());
-		return;
-	}
-
-	//5. 本人は参加中か？ + 6. 本人はオペレーターか？
-	if(!hasModePermission(client, *channel))
-		return;
-
-	// modestring を1文字ずつ走査して適用
-	const std::string &modeStr = params[1];
-	std::size_t paramIndex = 2; //modeの引数はindex 2から
-	bool adding = true; // 今読んでいるモード文字は追加（+）か、解除（-）か。
-	ModeChanges changes; //構造体ModeChange ・・・ 実際に変更が起きたモードと引数だけ を溜めていくための入れ物
-
-	for (std::size_t i = 0; i < modeStr.size(); ++i) {
-		char modeChar = modeStr[i];
-
-		switch (modeChar) {
-			case '+': adding = true; break;
-			case '-': adding = false; break;
-			case 'i': processModeI(*channel, adding, changes); break;
-			case 't': processModeT(*channel, adding, changes); break;
-			case 'k': processModeK(*channel, adding, params, paramIndex, changes); break;
-			case 'l': processModeL(*channel, adding, params, paramIndex, changes); break;
-			case 'o': processModeO(*channel, adding, resolveModeTarget(client, *channel, params, paramIndex), changes); break;
-			default:
-				// + / - でもなく、課題で対応する5つのモード（i, t, k, l, o）でもない文字（例：+m や +b や +z）が来たとき
-				sendReply(
-					client.getFd(),
-					":ft_irc 472 "
-					+ client.getNickname()
-					+ " "
-					+ std::string(1, modeChar) //指定した文字を、指定した個数だけ並べた std::string（文字列）をその場で作る 例) std::string(3, 'a') → "aaa" / char 型（1文字）を std::string 型（文字列）に変換するため
-					+ " :is unknown mode char to me"
-				);
-				//ここでreturnしない。
-				//MODE #test +zi のように、未対応の`z`の後ろに[[有効な `i`]]が続いている場合、`z`はエラーを返しつつ残りの`i`はちゃんと適用するのがIRCのルール
-				break ;
+		if (params.size() == 1)
+		{
+			server.sendReply(
+				client.getFd(),
+				":ft_irc 324 " + client.getNickname()
+				+ " " + channel->getName() + " " + channel->getModeString()
+			);
+			return ;
 		}
-	}
 
-	// 1つ以上変更があった場合のみ、全員へ1通にまとめて配信
-	if (!changes.modeFlags.empty())
-		broadcastToChannel(*channel, buildModeBroadcast(client, *channel, changes));
+		if (!hasPermission(server, client, *channel))
+			return ;
+
+		const std::string &modeStr = params[1];
+		std::size_t argIdx = 2;
+		bool adding = true;
+		ModeChanges changes;
+
+		for (std::size_t i = 0; i < modeStr.size(); ++i)
+		{
+			char modeChar = modeStr[i];
+			bool changed = false;
+			std::string appliedArg;
+
+			switch (modeChar)
+			{
+				case '+': adding = true; continue ;
+				case '-': adding = false; continue ;
+				case 'i': changed = applyModeI(*channel, adding); break ;
+				case 't': changed = applyModeT(*channel, adding); break ;
+				case 'k': changed = applyModeK(*channel, adding, params, argIdx, appliedArg); break ;
+				case 'l': changed = applyModeL(*channel, adding, params, argIdx, appliedArg); break ;
+				case 'o': changed = applyModeO(server, client, *channel, adding, params, argIdx, appliedArg); break ;
+				default:
+					server.sendReply(
+						client.getFd(),
+						":ft_irc 472 " + client.getNickname()
+						+ " " + std::string(1, modeChar)
+						+ " :is unknown mode char to me"
+					);
+					continue ;
+			}
+
+			if (changed)
+				appendModeChange(changes, adding, modeChar, appliedArg);
+		}
+
+		if (!changes.flags.empty())
+			server.broadcastToChannel(*channel, buildModeBroadcast(client, *channel, changes));
+	}
 }

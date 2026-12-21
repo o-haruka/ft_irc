@@ -1,0 +1,16 @@
+#ifndef COMMANDS_HPP
+#define COMMANDS_HPP
+
+#include <string>
+#include <vector>
+
+class Server;
+class Client;
+
+namespace Commands
+{
+	void mode(Server &server, Client &client,
+		const std::vector<std::string> &params);
+}
+
+#endif

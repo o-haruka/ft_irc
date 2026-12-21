@@ -52,18 +52,8 @@ class Channel
         void                 setUserLimit(size_t limit);
         void                 clearUserLimit();
 
-        // ------------------------------------------
-        // モード適用（実際に変更が起きた場合のみ true を返す）
-        // ------------------------------------------
-        bool                 applyModeI(bool enable);
-        bool                 applyModeT(bool enable);
-        bool                 applyModeK(bool enable, const std::string& key);
-        bool                 applyModeL(bool enable, size_t limit);
-        bool                 applyModeO(int fd, bool enable);
-
         // 現在のモード文字列（例: "+it", "+kl"）
         std::string          getModeString() const;
-
 
     private:
         std::string   _name;
