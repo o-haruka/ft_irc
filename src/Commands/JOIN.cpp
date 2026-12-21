@@ -54,6 +54,76 @@ static bool isValidChannelName(const std::string &name)
 	return true;
 }
 
+void Server::sendNames(const Client &client, const Channel &channel)
+{
+	int fd = client.getFd();
+
+ // ========================================================
+    // 8. メンバー一覧の返信（353 RPL_NAMREPLY）
+    //    512バイト制限に対応
+    // ========================================================
+	// 353の固定部分
+    const std::string prefix = ":ft_irc 353 " + client.getNickname()
+								+ " = " + channel.getName() + " :";
+
+	std::string names;
+
+	const std::set<int> &members = channel.getMembers();
+
+	for (std::set<int>::const_iterator memberIt = members.begin(); memberIt != members.end(); ++memberIt)
+	{
+		int memberFd = *memberIt;
+
+		std::map<int, Client>::iterator clientIt;
+		clientIt = _clients.find(memberFd);
+
+		if (clientIt == _clients.end())
+			continue;
+        // 追加するニックネームを生成
+        std::string nick;
+
+		if (channel.isOperator(memberFd))
+			nick += "@";
+
+		nick += clientIt->second.getNickname();
+
+		//　ニックネーム間の空白に必要なバイト数
+		std::size_t separatorLength = names.empty() ? 0 : 1;
+
+		// 追加すると５１０バイトを超える場合、
+		// 現在までのメンバ一覧を送信して空にする
+        if (!names.empty()
+            && prefix.size() + names.size()
+            + separatorLength + nick.size() > MAX_MESSAGE_LENGTH)
+        {
+            sendReply(fd, prefix + names);
+            names.clear();
+        }
+
+        // ニックネーム間に空白を追加
+        if (!names.empty())
+            names += " ";
+
+        names += nick;
+	}
+
+
+    // 最後に残っているメンバー一覧を送信
+    if (!names.empty())
+	{
+		sendReply(fd, prefix + names);
+	}
+	// 9. メンバ一覧の終了通知 (366 RPL_ENDOFNAMES)
+	sendReply(
+		fd,
+		":ft_irc 366 " + client.getNickname()
+		+ " " + channel.getName()
+		+ " :End of /NAMES list"
+	);
+
+
+}
+
 
 void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 {
@@ -177,68 +247,70 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 			+ " :" + channel.getTopic()
 		);
 	}
-    // ========================================================
-    // 8. メンバー一覧の返信（353 RPL_NAMREPLY）
-    //    512バイト制限に対応
-    // ========================================================
-	// 353の固定部分
-    const std::string prefix = ":ft_irc 353 " + client.getNickname()
-								+ " = " + channel.getName() + " :";
 
-	std::string names;
+	sendNames(client, channel);
+    // // ========================================================
+    // // 8. メンバー一覧の返信（353 RPL_NAMREPLY）
+    // //    512バイト制限に対応
+    // // ========================================================
+	// // 353の固定部分
+    // const std::string prefix = ":ft_irc 353 " + client.getNickname()
+	// 							+ " = " + channel.getName() + " :";
 
-	const std::set<int> &members = channel.getMembers();
+	// std::string names;
 
-	for (std::set<int>::const_iterator memberIt = members.begin(); memberIt != members.end(); ++memberIt)
-	{
-		int memberFd = *memberIt;
+	// const std::set<int> &members = channel.getMembers();
 
-		std::map<int, Client>::iterator clientIt;
-		clientIt = _clients.find(memberFd);
+	// for (std::set<int>::const_iterator memberIt = members.begin(); memberIt != members.end(); ++memberIt)
+	// {
+	// 	int memberFd = *memberIt;
 
-		if (clientIt == _clients.end())
-			continue;
-        // 追加するニックネームを生成
-        std::string nick;
+	// 	std::map<int, Client>::iterator clientIt;
+	// 	clientIt = _clients.find(memberFd);
 
-		if (channel.isOperator(memberFd))
-			nick += "@";
+	// 	if (clientIt == _clients.end())
+	// 		continue;
+    //     // 追加するニックネームを生成
+    //     std::string nick;
 
-		nick += clientIt->second.getNickname();
+	// 	if (channel.isOperator(memberFd))
+	// 		nick += "@";
 
-		//　ニックネーム間の空白に必要なバイト数
-		std::size_t separatorLength = names.empty() ? 0 : 1;
+	// 	nick += clientIt->second.getNickname();
 
-		// 追加すると５１０バイトを超える場合、
-		// 現在までのメンバ一覧を送信して空にする
-        if (!names.empty()
-            && prefix.size() + names.size()
-            + separatorLength + nick.size() > MAX_MESSAGE_LENGTH)
-        {
-            sendReply(fd, prefix + names);
-            names.clear();
-        }
+	// 	//　ニックネーム間の空白に必要なバイト数
+	// 	std::size_t separatorLength = names.empty() ? 0 : 1;
 
-        // ニックネーム間に空白を追加
-        if (!names.empty())
-            names += " ";
+	// 	// 追加すると５１０バイトを超える場合、
+	// 	// 現在までのメンバ一覧を送信して空にする
+    //     if (!names.empty()
+    //         && prefix.size() + names.size()
+    //         + separatorLength + nick.size() > MAX_MESSAGE_LENGTH)
+    //     {
+    //         sendReply(fd, prefix + names);
+    //         names.clear();
+    //     }
 
-        names += nick;
-	}
+    //     // ニックネーム間に空白を追加
+    //     if (!names.empty())
+    //         names += " ";
+
+    //     names += nick;
+	// }
 
 
-    // 最後に残っているメンバー一覧を送信
-    if (!names.empty())
-	{
-		sendReply(fd, prefix + names);
-	}
-	// 9. メンバ一覧の終了通知 (366 RPL_ENDOFNAMES)
-	sendReply(
-		fd,
-		":ft_irc 366 " + client.getNickname()
-		+ " " + channel.getName()
-		+ " :End of /NAMES list"
-	);
+    // // 最後に残っているメンバー一覧を送信
+    // if (!names.empty())
+	// {
+	// 	sendReply(fd, prefix + names);
+	// }
+	// // 9. メンバ一覧の終了通知 (366 RPL_ENDOFNAMES)
+	// sendReply(
+	// 	fd,
+	// 	":ft_irc 366 " + client.getNickname()
+	// 	+ " " + channel.getName()
+	// 	+ " :End of /NAMES list"
+	// );
 
 
 	std::cout << "[Channel] Name: "
