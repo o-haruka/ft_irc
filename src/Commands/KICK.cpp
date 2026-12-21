@@ -115,7 +115,8 @@ void Server::handleKick(Client &client, const std::vector<std::string> &params)
         // 例)自分自身をkickして最後の一人がいなくなった時
 		if (channel->isEmpty())
 		{
-			_channels.erase(channel->getName());
+			// _channels のキーは小文字（toLower(channelName)）で保存ざれているので小文字に直す
+			_channels.erase(toLower(channel->getName()));
 			return ;
 		}
 
