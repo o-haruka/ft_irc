@@ -33,6 +33,7 @@ addMmeber(fd)		--->>JOIN成功
 
 */
 
+
 static bool isValidChannelName(const std::string &name)
 {
 	if (name.size() < 2 || name.size() > 50)
@@ -124,23 +125,8 @@ void Server::sendNames(const Client &client, const Channel &channel)
 
 }
 
-
-void Server::handleJoin(Client &client, const std::vector<std::string> &params)
+void Server::joinChannel(Client &client, const std::string &channelName, const std::string &key)
 {
-	// 1. 引数の存在確認
-	if (params.empty())
-	{
-		sendReply(client.getFd(),
-				":ft_irc 461 " + client.getNickname()
-				+ " JOIN :Not enough parameters"
-			);
-		return ;
-	}
-
-	// 2. チャンネル名の取得
-	const std::string &channelName = params[0];
-
-
 	if (!isValidChannelName(channelName))
 	{
 		sendReply(client.getFd(),
@@ -198,7 +184,7 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 		// +k: パスワード条件
 		if (channel.hasKey())
 		{
-			if (params.size() < 2 || params[1] != channel.getKey())
+			if (key != channel.getKey())
 			{
 				sendReply(
 					client.getFd(),
@@ -249,70 +235,8 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 	}
 
 	sendNames(client, channel);
-    // // ========================================================
-    // // 8. メンバー一覧の返信（353 RPL_NAMREPLY）
-    // //    512バイト制限に対応
-    // // ========================================================
-	// // 353の固定部分
-    // const std::string prefix = ":ft_irc 353 " + client.getNickname()
-	// 							+ " = " + channel.getName() + " :";
 
-	// std::string names;
-
-	// const std::set<int> &members = channel.getMembers();
-
-	// for (std::set<int>::const_iterator memberIt = members.begin(); memberIt != members.end(); ++memberIt)
-	// {
-	// 	int memberFd = *memberIt;
-
-	// 	std::map<int, Client>::iterator clientIt;
-	// 	clientIt = _clients.find(memberFd);
-
-	// 	if (clientIt == _clients.end())
-	// 		continue;
-    //     // 追加するニックネームを生成
-    //     std::string nick;
-
-	// 	if (channel.isOperator(memberFd))
-	// 		nick += "@";
-
-	// 	nick += clientIt->second.getNickname();
-
-	// 	//　ニックネーム間の空白に必要なバイト数
-	// 	std::size_t separatorLength = names.empty() ? 0 : 1;
-
-	// 	// 追加すると５１０バイトを超える場合、
-	// 	// 現在までのメンバ一覧を送信して空にする
-    //     if (!names.empty()
-    //         && prefix.size() + names.size()
-    //         + separatorLength + nick.size() > MAX_MESSAGE_LENGTH)
-    //     {
-    //         sendReply(fd, prefix + names);
-    //         names.clear();
-    //     }
-
-    //     // ニックネーム間に空白を追加
-    //     if (!names.empty())
-    //         names += " ";
-
-    //     names += nick;
-	// }
-
-
-    // // 最後に残っているメンバー一覧を送信
-    // if (!names.empty())
-	// {
-	// 	sendReply(fd, prefix + names);
-	// }
-	// // 9. メンバ一覧の終了通知 (366 RPL_ENDOFNAMES)
-	// sendReply(
-	// 	fd,
-	// 	":ft_irc 366 " + client.getNickname()
-	// 	+ " " + channel.getName()
-	// 	+ " :End of /NAMES list"
-	// );
-
-
+	// debug log for server
 	std::cout << "[Channel] Name: "
 			  << channel.getName() << std::endl;
 	
@@ -326,4 +250,43 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 			  << " Operator: "
 			  << (channel.isOperator(fd) ? "YES" : "NO")
 			  << std::endl;
+    
+}
+
+
+
+void Server::handleJoin(Client &client, const std::vector<std::string> &params)
+{
+	// 1. 引数の存在確認
+	if (params.empty())
+	{
+		sendReply(client.getFd(),
+				":ft_irc 461 " + client.getNickname()
+				+ " JOIN :Not enough parameters"
+			);
+		return ;
+	}
+
+	// 2. チャンネル名の取得
+	// const std::string &channelName = params[0];
+
+	// const std::string key = params.size() > 1 ? params[1] : "";
+
+	std::vector<std::string> channels = splitComma(params[0]);
+	std::vector<std::string> keys;
+
+	if (params.size() > 1)
+		keys = splitComma(params[1]);
+	
+	for (std::size_t i = 0; i < channels.size(); ++i)
+	{
+		std::string key;
+
+		if (i < keys.size())
+			key = keys[i];
+
+		joinChannel(client, channels[i], key);		
+	}
+
+	
 }	
