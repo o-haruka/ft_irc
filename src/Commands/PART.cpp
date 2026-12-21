@@ -1,5 +1,6 @@
 
 #include "Server.hpp"
+#include <iostream> // for debugging
 /*
 PART <channel>{,<channel>}[<reason>]
 
@@ -74,9 +75,22 @@ void Server::partChannel(Client &client, const std::string &channelName, const s
 	// 6. メンバーとOperator権限の削除をする
 	channel.removeMember(fd);
 
+	// ☆☆DEBUG LOG
+	std::cout << "[PART] Channel: "
+			<< channel.getName() << std::endl;
+
+	std::cout << "[PART] Remaining members: "
+			<< channel.memberCount() << std::endl;	
+
 	// 7. 空チャンネルがあれば削除
 	if(channel.isEmpty())
 		_channels.erase(it);
+
+	// ☆DEBUG LOG
+	std::cout << "[Server] Total channels: "
+			  << _channels.size() << std::endl;
+
+
 
 }
 
