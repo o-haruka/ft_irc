@@ -84,10 +84,8 @@ class Server
 		* -handleCommand()から分岐されるコマンド別の認証
 		=======================================================*/
 		// PASS, NICK, USER, PING
-		void handleNick(Client& client, const std::vector<std::string>& params);
 		void handleUser(Client& client, const std::vector<std::string>& params);
 		void handleQuit(Client& client, const std::vector<std::string>& params);
-		void handlePing(Client &client, const std::vector<std::string>& params);
 
 		// Channel commands - JOIN
 		void handleJoin(Client &client, const std::vector<std::string> &params);

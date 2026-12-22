@@ -821,7 +821,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     if (cmd == "PASS")
         Commands::pass(*this, client, params);
     else if (cmd == "NICK")
-        handleNick(client, params);
+        Commands::nick(*this, client, params);
     else if (cmd == "USER")
         handleUser(client, params);
     else if (cmd == "QUIT")
