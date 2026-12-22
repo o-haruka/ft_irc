@@ -847,7 +847,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     else if (cmd == "KICK")
         Commands::kick(*this, client, params);
     else if (cmd == "INVITE")
-        handleInvite(client, params);
+        Commands::invite(*this, client, params);
     else if (cmd == "TOPIC")
         Commands::topic(*this, client, params);
     else if (cmd == "MODE")

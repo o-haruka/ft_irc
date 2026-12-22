@@ -12,6 +12,7 @@ namespace Commands
 	void mode(Server &server, Client &client, const std::vector<std::string> &params);
 	void topic(Server &server, Client &client, const std::vector<std::string> &params);
 	void kick(Server &server, Client &client, const std::vector<std::string> &params);
+	void invite(Server &server, const Client &client, const std::vector<std::string> &params);
 }
 
 #endif
