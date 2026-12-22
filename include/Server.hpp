@@ -132,7 +132,7 @@ class Server
 		//文字列・クライアント検索ヘルパー
 		Client	*findClientByNick(const std::string &nick);
 		Channel	*findChannel(const std::string &name);
-
+		void removeMemberFromChannel(const std::string &channelName, int fd);
 };
 
 #endif

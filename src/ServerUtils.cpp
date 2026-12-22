@@ -24,3 +24,14 @@ Channel *Server::findChannel(const std::string &name)
 		return NULL;
 	return &it->second;
 }
+
+// チャンネルからメンバーを削除し、空になったら Channel 自体も削除
+void Server::removeMemberFromChannel(const std::string &channelName, int fd)
+{
+	std::map<std::string, Channel>::iterator it = _channels.find(Utils::toLower(channelName));
+	if (it == _channels.end())
+		return ;
+	it->second.removeMember(fd);
+	if (it->second.isEmpty())
+		_channels.erase(it);
+}
