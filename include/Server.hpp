@@ -121,6 +121,7 @@ class Server
 		Client				*findClientByNick(const std::string &nick);
 		std::vector<std::string> splitComma(const std::string &str);
 		std::set<int> getSharedChannelMembers(int fd) const;
+		void broadcastQuit(const Client &client, const std::string &quitMsg);
 
 	public:
 		Server(uint16_t port, const std::string &password);

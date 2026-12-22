@@ -77,3 +77,17 @@ std::set<int> Server::getSharedChannelMembers(int fd) const
 
 	return recipients;
 }
+
+void Server::broadcastQuit(const Client &client, const std::string &quitMsg)
+{
+	std::set<int> recipients = getSharedChannelMembers(client.getFd());
+
+	std::string message = ":" + client.getPrefix() + " QUIT :" + quitMsg;
+	std::set<int>::const_iterator it;
+
+	for (it = recipients.begin(); it != recipients.end(); ++it)
+	{
+		sendReply(*it, message);
+	}
+	
+}
