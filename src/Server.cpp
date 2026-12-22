@@ -833,7 +833,7 @@ void Server::handleCommand(int fd, const Message& msg) {
         // ! これより下のコマンドは、認証前に使用不可。
     }
     else if (cmd == "PING")
-        handlePing(client, params);
+        Commands::ping(*this, client, params);
     else if (cmd == "PONG"){
         // TODO: 仕様上 PONG への返信は不要（将来タイムアウト監視を入れる際にここで時刻更新）
         // handle_pong();
