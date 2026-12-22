@@ -845,11 +845,11 @@ void Server::handleCommand(int fd, const Message& msg) {
     else if (cmd == "PART")
         handlePart(client, params);
     else if (cmd == "KICK")
-        handleKick(client, params);
+        Commands::kick(*this, client, params);
     else if (cmd == "INVITE")
         handleInvite(client, params);
     else if (cmd == "TOPIC")
-        handleTopic(client, params);
+        Commands::topic(*this, client, params);
     else if (cmd == "MODE")
         Commands::mode(*this, client, params);
     else

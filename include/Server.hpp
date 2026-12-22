@@ -101,9 +101,8 @@ class Server
 		void handlePart(Client &client, const std::vector<std::string> &params);
 		void partChannel(Client &client, const std::string &channelName, const std::string &reason);
 
-		Channel* validateKickChannel(Client &client, const std::vector<std::string> &params);
-		void handleKick(Client &client, const std::vector<std::string> &params);
-		void handleTopic(Client &client, const std::vector<std::string> &params);
+		// Channel* validateKickChannel(Client &client, const std::vector<std::string> &params);
+		// void handleKick(Client &client, const std::vector<std::string> &params);
 		void handleInvite(const Client &client, const std::vector<std::string> &params);
 
 		// Channel commands - PRIVMSG
@@ -116,6 +115,13 @@ class Server
 		~Server();
 
 		void run();
+
+
+		/*=====================================================
+		* Command処理で使用する
+		* 外部からアクセス可能な関数
+		* 
+		=======================================================*/
 
 		// 配信前キュー
 		void sendReply(int fd, const std::string& line);
