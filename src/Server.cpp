@@ -823,9 +823,9 @@ void Server::handleCommand(int fd, const Message& msg) {
     else if (cmd == "NICK")
         Commands::nick(*this, client, params);
     else if (cmd == "USER")
-        handleUser(client, params);
+        Commands::user(*this, client, params);
     else if (cmd == "QUIT")
-        handleQuit(client, params);
+        Commands::quit(*this, client, params);
     else if(!client.isRegistered()){
         // 登録完了前に他コマンド（JOIN や PRIVMSG 等）が来たら 451 で弾く
         // sendReply(fd, ":ft_irc 451 " + target + " :You have not registered");

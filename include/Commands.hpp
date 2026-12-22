@@ -11,6 +11,8 @@ namespace Commands
 {
 	void pass(Server &server, Client &client, const std::vector<std::string> &params);
 	void nick(Server &server, Client &client, const std::vector<std::string> &params);
+	void user(Server &server, Client &client, const std::vector<std::string> &params);
+	void quit(Server &server, Client &client, const std::vector<std::string> &params);
 	void ping(Server &server, Client &client, const std::vector<std::string> &params);
 	void mode(Server &server, Client &client, const std::vector<std::string> &params);
 	void topic(Server &server, Client &client, const std::vector<std::string> &params);
