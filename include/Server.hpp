@@ -84,13 +84,10 @@ class Server
 		* -handleCommand()から分岐されるコマンド別の認証
 		=======================================================*/
 		// PASS, NICK, USER, PING
-		void handlePass(Client& client, const std::vector<std::string>& params);
 		void handleNick(Client& client, const std::vector<std::string>& params);
 		void handleUser(Client& client, const std::vector<std::string>& params);
 		void handleQuit(Client& client, const std::vector<std::string>& params);
 		void handlePing(Client &client, const std::vector<std::string>& params);
-		
-		void tryRegister(Client &client);
 
 		// Channel commands - JOIN
 		void handleJoin(Client &client, const std::vector<std::string> &params);
@@ -118,6 +115,9 @@ class Server
 		* 外部からアクセス可能な関数
 		* 
 		=======================================================*/
+		// 認証
+		bool	verifyPassword(const std::string &input) const;
+		void	tryRegister(Client &client);
 
 		// 配信前キュー
 		void sendReply(int fd, const std::string& line);

@@ -1,6 +1,12 @@
 #include "Server.hpp"
 #include "Utils.hpp"
 
+// クライアントから送られたパスワードが一致するか検証
+bool Server::verifyPassword(const std::string &input) const
+{
+	return _password == input;
+}
+
 // ニックネームから Client を検索（大小文字を区別しない）
 Client *Server::findClientByNick(const std::string &nick)
 {

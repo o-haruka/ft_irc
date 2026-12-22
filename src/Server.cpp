@@ -819,7 +819,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     const std::vector<std::string>& params = msg.getParams();
 
     if (cmd == "PASS")
-        handlePass(client, params);
+        Commands::pass(*this, client, params);
     else if (cmd == "NICK")
         handleNick(client, params);
     else if (cmd == "USER")
