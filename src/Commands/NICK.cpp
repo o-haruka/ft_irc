@@ -85,4 +85,13 @@ void Server::handleNick(Client& client, const std::vector<std::string>& params){
 	sendReply(client.getFd(), msg);
 
     // TODO: Channel 実装後、同じチャンネルにいる他メンバーにも重複なく msg を送信する
+	// 共通チャンネルの他メンバを収集
+	std::set<int> recipients = getSharedChannelMembers(client.getFd());
+	
+	// 他メンバに通知
+	std::set<int>::const_iterator it;
+	for (it = recipients.begin(); it != recipients.end(); ++it)
+	{
+		sendReply(*it, msg);
+	}
 }
