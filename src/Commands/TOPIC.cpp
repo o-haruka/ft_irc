@@ -1,4 +1,5 @@
 #include "Server.hpp"
+#include "Utils.hpp"
 
 // 書式
 // コマンド: TOPIC
@@ -16,7 +17,7 @@ void Server::handleTopic(Client &client, const std::vector<std::string> &params)
 
     // 2. チャンネル存在チェック（キーは小文字に統一して検索）
     const std::string &channelName = params[0];
-    const std::string channelKey = toLower(channelName);
+    const std::string channelKey = Utils::toLower(channelName);
 
     std::map<std::string, Channel>::iterator it = _channels.find(channelKey);
     if(it == _channels.end()){

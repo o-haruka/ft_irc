@@ -1,6 +1,6 @@
 #include "Server.hpp"
 #include "Channel.hpp"
-
+#include "Utils.hpp"
 // 書式 :
 // 	コマンド: INVITE
 // 	パラメータ: <nickname> <channel>
@@ -30,7 +30,7 @@ void Server::handleInvite(const Client &client, const std::vector<std::string> &
     const std::string &channelName = params[1];
 
     // 2. チャンネル存在チェック（小文字キーで検索） -> 403
-    const std::string channelKey = toLower(channelName);
+    const std::string channelKey = Utils::toLower(channelName);
     std::map<std::string, Channel>::iterator it = _channels.find(channelKey);
     if(it == _channels.end()){
         sendReply(fd, ":ft_irc 403 " + client.getNickname() + " " + channelName + " :No such channel");

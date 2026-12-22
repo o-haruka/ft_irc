@@ -92,8 +92,6 @@ class Server
 		
 		void tryRegister(Client &client);
 
-		
-
 		// Channel commands - JOIN
 		void handleJoin(Client &client, const std::vector<std::string> &params);
 		void joinChannel(Client &client, const std::string &channelName, const std::string &key);
@@ -112,10 +110,6 @@ class Server
 		void handlePrivmsg(Client &client, const std::vector<std::string> &params);
 		void privmsgToClient(Client &client, const std::string &target, const std::string &text);
 		void privmsgToChannel(Client &client, const std::string &taregt, const std::string &text);
-
-		//文字列・クライアント検索ヘルパー
-		static std::string	toLower(const std::string &str);
-		std::vector<std::string> splitComma(const std::string &str);
 
 	public:
 		Server(uint16_t port, const std::string &password);

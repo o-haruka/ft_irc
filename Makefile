@@ -9,6 +9,7 @@ CMD_DIR = src/Commands
 SRCS = src/main.cpp \
        src/Server.cpp \
        src/ServerUtils.cpp \
+       src/Utils.cpp \
        src/Client.cpp \
        src/Message.cpp \
        src/Channel.cpp \

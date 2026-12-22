@@ -1,4 +1,5 @@
 #include "Server.hpp"
+#include "Utils.hpp"
 
 // 書式
 //       Command: KICK
@@ -26,7 +27,7 @@ Channel *Server::validateKickChannel(Client &client, const std::vector<std::stri
 
 	// 2. チャンネル存在チェック
 	const std::string &channelName = params[0];
-	std::map<std::string, Channel>::iterator it = _channels.find(toLower(channelName));
+	std::map<std::string, Channel>::iterator it = _channels.find(Utils::toLower(channelName));
 	if (it == _channels.end())
 	{
 		sendReply(
@@ -79,7 +80,7 @@ void Server::handleKick(Client &client, const std::vector<std::string> &params)
 
 	// 5. 対象ユーザーをカンマ分割して1人ずつ処理
     // params[1]："Bob,Ken"（対象ユーザー名が複数のとき。）
-	std::vector<std::string> targets = splitComma(params[1]);
+	std::vector<std::string> targets = Utils::splitComma(params[1]);
 	for (std::size_t i = 0; i < targets.size(); ++i)
 	{
 		const std::string &targetNick = targets[i];
