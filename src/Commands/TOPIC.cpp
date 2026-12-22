@@ -1,35 +1,39 @@
 #include "Server.hpp"
 #include "Utils.hpp"
+#include "Commands.hpp"
 
 // 書式
 // コマンド: TOPIC
 // パラメータ: <channel> [<topic>]
-
-void Server::handleTopic(Client &client, const std::vector<std::string> &params)
+namespace Commands{
+    void topic(Server &server, Client &client, const std::vector<std::string> &params)
 {
     int fd = client.getFd();
 
     // 1. 引数チェック（<channel> が必須）
     if(params.empty()) {
-        sendReply(fd, ":ft_irc 461 " + client.getNickname() + " TOPIC :Not enough parameters");
+        server.sendReply(fd, ":ft_irc 461 " + client.getNickname() + " TOPIC :Not enough parameters");
         return;
     }
 
     // 2. チャンネル存在チェック（キーは小文字に統一して検索）
     const std::string &channelName = params[0];
-    const std::string channelKey = Utils::toLower(channelName);
+    Channel *channelFound = server.findChannel(channelName);
 
-    std::map<std::string, Channel>::iterator it = _channels.find(channelKey);
-    if(it == _channels.end()){
-        sendReply(fd, ":ft_irc 403 " + client.getNickname() + " " + channelName + " :No such channel");
-        return;
+    if (channelFound == NULL) {
+        server.sendReply(
+            client.getFd(),
+            ":ft_irc 403 " + client.getNickname()
+            + " " + channelName + " :No such channel"
+        );
+        return ;
     }
 
-    Channel &channel = it->second;
+    Channel &channel = *channelFound;
 
     // 3. 実行者がそのチャンネルに参加しているかチェック
     if(!channel.hasMember(fd)){
-        sendReply(
+        server.sendReply(
 			fd, ":ft_irc 442 " + client.getNickname() + " " + channel.getName() + " :You're not on that channel");
 		return ;
     }
@@ -37,16 +41,16 @@ void Server::handleTopic(Client &client, const std::vector<std::string> &params)
     // 4. 第2引数がない場合：現在のトピックを閲覧
     if(params.size() == 1){
         if(channel.getTopic().empty())
-            sendReply(fd, ":ft_irc 331 " + client.getNickname() + " " + channel.getName() + " :No topic is set");
+            server.sendReply(fd, ":ft_irc 331 " + client.getNickname() + " " + channel.getName() + " :No topic is set");
         else
-            sendReply(fd, ":ft_irc 332 " + client.getNickname() + " " + channel.getName() + " :" + channel.getTopic());
+            server.sendReply(fd, ":ft_irc 332 " + client.getNickname() + " " + channel.getName() + " :" + channel.getTopic());
         return;
     }
 
     //第2引数がある場合：保護モード (+t) の権限チェック
     if (channel.isTopicRestricted() && !channel.isOperator(fd))
 	{
-		sendReply(fd, ":ft_irc 482 " + client.getNickname() + " " + channel.getName() + " :You're not channel operator");
+		server.sendReply(fd, ":ft_irc 482 " + client.getNickname() + " " + channel.getName() + " :You're not channel operator");
 		return ;
 	}
 
@@ -57,5 +61,6 @@ void Server::handleTopic(Client &client, const std::vector<std::string> &params)
     std::string topicMsg =  ":" + client.getPrefix()
 		                    + " TOPIC " + channel.getName()
 		                    + " :" + newTopic;
-    broadcastToChannel(channel, topicMsg);
+    server.broadcastToChannel(channel, topicMsg);
+    }
 }
