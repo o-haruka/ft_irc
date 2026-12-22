@@ -49,3 +49,31 @@ std::vector<std::string> Server::splitComma(const std::string& str) {
     }
     return result;
 }
+
+/* 
+引数で渡されたfdと同じチャンネルに所属する、
+すべての他クライアントのfdを収集する。
+*/
+std::set<int> Server::getSharedChannelMembers(int fd) const
+{
+	std::set<int> recipients;
+
+	// 1. _channelsを操作
+	std::map<std::string, Channel>::const_iterator it;
+
+	for (it = _channels.begin(); it != _channels.end(); ++it)
+	{
+		const Channel &channel = it->second;
+		// 2. fdが所属するチャンネルを見つける
+		if (channel.hasMember(fd))
+		{
+			// 3. 全メンバをrecipientsに追加
+			const std::set<int> &members = channel.getMembers();
+			recipients.insert(members.begin(), members.end());
+		}
+	}
+	// 4. 本人のfdをrecipientsから削除
+	recipients.erase(fd);
+
+	return recipients;
+}

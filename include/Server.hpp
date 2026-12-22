@@ -120,6 +120,7 @@ class Server
 		static std::string	toLower(const std::string &str);
 		Client				*findClientByNick(const std::string &nick);
 		std::vector<std::string> splitComma(const std::string &str);
+		std::set<int> getSharedChannelMembers(int fd) const;
 
 	public:
 		Server(uint16_t port, const std::string &password);
