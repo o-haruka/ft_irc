@@ -116,6 +116,8 @@ class Server
 		//文字列・クライアント検索ヘルパー
 		static std::string	toLower(const std::string &str);
 		std::vector<std::string> splitComma(const std::string &str);
+		std::set<int> getSharedChannelMembers(int fd) const;
+		void broadcastQuit(const Client &client, const std::string &quitMsg);
 
 	public:
 		Server(uint16_t port, const std::string &password);
