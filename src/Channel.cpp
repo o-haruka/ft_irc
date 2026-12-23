@@ -1,4 +1,5 @@
 #include "Channel.hpp"
+#include <sstream>
 
 /*
 M = Members
@@ -319,11 +320,30 @@ void Channel::clearUserLimit()
 	_userLimit = 0;
 }
 
-
-
 // ============================================================
 // 7. Mode String
 // ============================================================
+std::string Channel::getModeString() const {
+  std::string modes = "+";
+  std::string params;
 
+  if(_inviteOnly)
+      modes += "i";
+  
+  if(_topicRestricted)
+      modes += "t";
 
-// std::string          getModeString() const;
+  if(hasKey()){
+      modes += "k";
+      params = " " + _key;
+  }
+
+  if (hasUserLimit()) {
+    std::ostringstream oss;
+    oss << _userLimit;
+    modes += "l";
+      params += " " + oss.str();
+  }
+
+  return modes + params;
+}

@@ -92,10 +92,7 @@ class Server
 		
 		void tryRegister(Client &client);
 
-		void sendReply(int fd, const std::string& line);
-		void sendNumericReply(const Client &client, const std::string &code, const std::string &body);
-		void broadcastToChannel(const Channel &channel, const std::string &message, int excludeFd = -1);
-		void broadcastToSharedChannels(int targetFd, const std::string &message, bool includeSelf);
+		
 
 		// Channel commands - JOIN
 		void handleJoin(Client &client, const std::vector<std::string> &params);
@@ -118,7 +115,6 @@ class Server
 
 		//文字列・クライアント検索ヘルパー
 		static std::string	toLower(const std::string &str);
-		Client				*findClientByNick(const std::string &nick);
 		std::vector<std::string> splitComma(const std::string &str);
 
 	public:
@@ -126,6 +122,17 @@ class Server
 		~Server();
 
 		void run();
+
+		// 配信前キュー
+		void sendReply(int fd, const std::string& line);
+		void sendNumericReply(const Client &client, const std::string &code, const std::string &body);
+		void broadcastToChannel(const Channel &channel, const std::string &message, int excludeFd = -1);
+		void broadcastToSharedChannels(int targetFd, const std::string &message, bool includeSelf);
+
+		//文字列・クライアント検索ヘルパー
+		Client	*findClientByNick(const std::string &nick);
+		Channel	*findChannel(const std::string &name);
+
 };
 
 #endif
