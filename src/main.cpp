@@ -68,14 +68,39 @@ static void signalHandler(int signum)
 	g_running = 0;
 }
 
+// static void setSignal()
+// {
+// 	if (signal(SIGPIPE, SIG_IGN) == SIG_ERR)
+// 		throw std::runtime_error("signal failed");
+// 	if (signal(SIGINT, signalHandler) == SIG_ERR)
+// 		throw std::runtime_error("SIGINT setup failed");
+// 	if (signal(SIGTERM, signalHandler) == SIG_ERR)
+// 		throw std::runtime_error("SIGTERM setup failed");
+// }
+
 static void setSignal()
 {
-	if (signal(SIGPIPE, SIG_IGN) == SIG_ERR)
-		throw std::runtime_error("signal failed");
-	if (signal(SIGINT, signalHandler) == SIG_ERR)
+	struct sigaction sa = {};
+	//1. シグナルマスクを初期化する
+	if (sigemptyset(&sa.sa_mask) == -1)
+		throw std::runtime_error("sigemptyset failed");
+	
+	// 2. 追加フラグを設定
+	sa.sa_flags = 0;
+
+	// 3. SIGPIPEを無視する
+	sa.sa_handler = SIG_IGN;
+	if (sigaction(SIGPIPE, &sa, NULL) == -1)
+		throw std::runtime_error("SIGPIPE setup failed");
+
+	// 4. SIGINT / SIGTERMのハンドラを登録
+	sa.sa_handler = signalHandler;
+
+	if (sigaction(SIGINT, &sa, NULL) == -1)
 		throw std::runtime_error("SIGINT setup failed");
-	if (signal(SIGTERM, signalHandler) == SIG_ERR)
+	if (sigaction(SIGTERM, &sa, NULL) == -1)
 		throw std::runtime_error("SIGTERM setup failed");
+
 }
 
 int main(int argc, char **argv)

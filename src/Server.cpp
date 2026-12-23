@@ -741,6 +741,14 @@ void Server::removeClient(int fd)
 	
 		// 切断通知するときにidが必要
     // int id = it->second.getId();
+
+	if (!it->second.isDisconnecting())
+	{
+		broadcastQuit(
+			it->second,
+			"Remote host closed the connection"
+		);
+	}
     
     removeClientFromChannels(fd);
 

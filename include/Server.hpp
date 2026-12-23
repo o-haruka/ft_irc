@@ -71,7 +71,6 @@ class Server
 		
 		void removeClient(int fd);
 		void unregisterPollfd(int fd);
-		void removeClientFromChannels(int fd);
 
 		void processMessages(int fd);
 		void broadcast(int authorFd, const std::string &message);
@@ -118,10 +117,17 @@ class Server
 		void sendNumericReply(const Client &client, const std::string &code, const std::string &body);
 		void broadcastToChannel(const Channel &channel, const std::string &message, int excludeFd = -1);
 		void broadcastToSharedChannels(int targetFd, const std::string &message, bool includeSelf);
+		std::set<int> getSharedChannelMembers(int fd) const;
+		void broadcastQuit(const Client &client, const std::string &quitMsg);
+
+		// チャンネル退出
+		// ◎ クライアント切断時に参加している全チャンネルを走査してメンバーを外し、招待情報も削除。空になったチャンネルも削除し、removeClient() から呼ばれる。
+		void removeClientFromChannels(int fd);
 
 		//文字列・クライアント検索ヘルパー
 		Client	*findClientByNick(const std::string &nick);
 		Channel	*findChannel(const std::string &name);
+		// ◎指定した1つのチャンネルからメンバーを外す。空になれば、そのチャンネルも削除。`KICK`で使われている。
 		void 	removeMemberFromChannel(const std::string &channelName, int fd);
 };
 
