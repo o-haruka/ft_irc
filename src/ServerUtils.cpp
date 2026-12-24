@@ -83,3 +83,14 @@ void Server::broadcastQuit(const Client &client, const std::string &quitMsg)
 	}
 	
 }
+
+/*=====================================================
+* Debug
+* 
+* 
+=======================================================*/
+// 現在のチャンネル総数を返す（デバッグ用）
+std::size_t Server::getChannelCount() const
+{
+	return _channels.size();
+}

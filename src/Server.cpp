@@ -851,7 +851,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     else if (cmd == "PRIVMSG")
 		handlePrivmsg(client, params);
     else if (cmd == "PART")
-        handlePart(client, params);
+        Commands::part(*this, client, params);
     else if (cmd == "KICK")
         Commands::kick(*this, client, params);
     else if (cmd == "INVITE")

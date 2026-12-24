@@ -87,10 +87,6 @@ class Server
 		void joinChannel(Client &client, const std::string &channelName, const std::string &key);
 		void sendNames(const Client &client, const Channel &channel);
 
-		// Channel commands - PART
-		void handlePart(Client &client, const std::vector<std::string> &params);
-		void partChannel(Client &client, const std::string &channelName, const std::string &reason);
-
 		// Channel commands - PRIVMSG
 		void handlePrivmsg(Client &client, const std::vector<std::string> &params);
 		void privmsgToClient(Client &client, const std::string &target, const std::string &text);
@@ -129,6 +125,9 @@ class Server
 		Channel	*findChannel(const std::string &name);
 		// ◎指定した1つのチャンネルからメンバーを外す。空になれば、そのチャンネルも削除。`KICK`で使われている。
 		void 	removeMemberFromChannel(const std::string &channelName, int fd);
+
+		// debug
+		std::size_t getChannelCount() const;
 };
 
 #endif
