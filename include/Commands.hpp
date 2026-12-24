@@ -19,6 +19,7 @@ namespace Commands
 	void kick(Server &server, Client &client, const std::vector<std::string> &params);
 	void invite(Server &server, const Client &client, const std::vector<std::string> &params);
 	void part(Server &server, Client &client, const std::vector<std::string> &params);
+	void privmsg(Server &server, Client &client, const std::vector<std::string> &params);
 }
 
 #endif

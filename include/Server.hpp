@@ -87,11 +87,6 @@ class Server
 		void joinChannel(Client &client, const std::string &channelName, const std::string &key);
 		void sendNames(const Client &client, const Channel &channel);
 
-		// Channel commands - PRIVMSG
-		void handlePrivmsg(Client &client, const std::vector<std::string> &params);
-		void privmsgToClient(Client &client, const std::string &target, const std::string &text);
-		void privmsgToChannel(Client &client, const std::string &taregt, const std::string &text);
-
 	public:
 		Server(uint16_t port, const std::string &password);
 		~Server();

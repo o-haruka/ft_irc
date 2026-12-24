@@ -849,7 +849,7 @@ void Server::handleCommand(int fd, const Message& msg) {
     } else if (cmd == "JOIN")
 		handleJoin(client, params);
     else if (cmd == "PRIVMSG")
-		handlePrivmsg(client, params);
+		Commands::privmsg(*this, client, params);
     else if (cmd == "PART")
         Commands::part(*this, client, params);
     else if (cmd == "KICK")
