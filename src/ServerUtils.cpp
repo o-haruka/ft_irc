@@ -22,13 +22,32 @@ Client *Server::findClientByNick(const std::string &nick)
 	}
 	return NULL;
 }
-// チャンネル名から Channel を検索（大小文字を区別しない）
-Channel *Server::findChannel(const std::string &name)
+
+// fd から Client を検索
+Client *Server::findClientByFd(int fd)
 {
-	std::map<std::string, Channel>::iterator it = _channels.find(Utils::toLower(name));
+	std::map<int, Client>::iterator it = _clients.find(fd);
+	if (it == _clients.end())
+		return NULL;
+	return &it->second;
+}
+
+// チャンネル名から Channel を検索（大小文字を区別しない）
+Channel *Server::findChannel(const std::string &channelName)
+{
+	std::map<std::string, Channel>::iterator it = _channels.find(Utils::toLower(channelName));
 	if (it == _channels.end())
 		return NULL;
 	return &it->second;
+}
+// チャンネルを新規作成（小文字キーで登録。すでに存在すれば既存のものを返す）
+Channel &Server::createChannel(const std::string &channelName)
+{
+	std::string key = Utils::toLower(channelName);
+	std::map<std::string, Channel>::iterator it = _channels.find(key);
+	if (it != _channels.end())
+		return it->second;
+	return _channels.insert(std::pair<std::string, Channel>(key, Channel(channelName))).first->second;
 }
 
 // チャンネルからメンバーを削除し、空になったら Channel 自体も削除

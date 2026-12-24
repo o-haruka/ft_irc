@@ -847,7 +847,7 @@ void Server::handleCommand(int fd, const Message& msg) {
         // handle_pong();
         // ! 登録完了後のコマンドはここより下に書く（PING / JOIN / PRIVMSG 等をここに追加）
     } else if (cmd == "JOIN")
-		handleJoin(client, params);
+		Commands::join(*this, client, params);
     else if (cmd == "PRIVMSG")
 		Commands::privmsg(*this, client, params);
     else if (cmd == "PART")
