@@ -71,7 +71,6 @@ class Server
 		
 		void removeClient(int fd);
 		void unregisterPollfd(int fd);
-		void removeClientFromChannels(int fd);
 
 		void processMessages(int fd);
 		void broadcast(int authorFd, const std::string &message);
@@ -83,17 +82,6 @@ class Server
 		*
 		* -handleCommand()から分岐されるコマンド別の認証
 		=======================================================*/
-		// PASS, NICK, USER, PING
-		void handlePass(Client& client, const std::vector<std::string>& params);
-		void handleNick(Client& client, const std::vector<std::string>& params);
-		void handleUser(Client& client, const std::vector<std::string>& params);
-		void handleQuit(Client& client, const std::vector<std::string>& params);
-		void handlePing(Client &client, const std::vector<std::string>& params);
-		
-		void tryRegister(Client &client);
-
-		
-
 		// Channel commands - JOIN
 		void handleJoin(Client &client, const std::vector<std::string> &params);
 		void joinChannel(Client &client, const std::string &channelName, const std::string &key);
@@ -103,21 +91,10 @@ class Server
 		void handlePart(Client &client, const std::vector<std::string> &params);
 		void partChannel(Client &client, const std::string &channelName, const std::string &reason);
 
-		Channel* validateKickChannel(Client &client, const std::vector<std::string> &params);
-		void handleKick(Client &client, const std::vector<std::string> &params);
-		void handleTopic(Client &client, const std::vector<std::string> &params);
-		void handleInvite(const Client &client, const std::vector<std::string> &params);
-
 		// Channel commands - PRIVMSG
 		void handlePrivmsg(Client &client, const std::vector<std::string> &params);
 		void privmsgToClient(Client &client, const std::string &target, const std::string &text);
 		void privmsgToChannel(Client &client, const std::string &taregt, const std::string &text);
-
-		//文字列・クライアント検索ヘルパー
-		static std::string	toLower(const std::string &str);
-		std::vector<std::string> splitComma(const std::string &str);
-		std::set<int> getSharedChannelMembers(int fd) const;
-		void broadcastQuit(const Client &client, const std::string &quitMsg);
 
 	public:
 		Server(uint16_t port, const std::string &password);
@@ -125,16 +102,33 @@ class Server
 
 		void run();
 
+
+		/*=====================================================
+		* Command処理で使用する
+		* 外部からアクセス可能な関数
+		* 
+		=======================================================*/
+		// 認証
+		bool	verifyPassword(const std::string &input) const;
+		void	tryRegister(Client &client);
+
 		// 配信前キュー
 		void sendReply(int fd, const std::string& line);
 		void sendNumericReply(const Client &client, const std::string &code, const std::string &body);
 		void broadcastToChannel(const Channel &channel, const std::string &message, int excludeFd = -1);
 		void broadcastToSharedChannels(int targetFd, const std::string &message, bool includeSelf);
+		std::set<int> getSharedChannelMembers(int fd) const;
+		void broadcastQuit(const Client &client, const std::string &quitMsg);
+
+		// チャンネル退出
+		// ◎ クライアント切断時に参加している全チャンネルを走査してメンバーを外し、招待情報も削除。空になったチャンネルも削除し、removeClient() から呼ばれる。
+		void removeClientFromChannels(int fd);
 
 		//文字列・クライアント検索ヘルパー
 		Client	*findClientByNick(const std::string &nick);
 		Channel	*findChannel(const std::string &name);
-
+		// ◎指定した1つのチャンネルからメンバーを外す。空になれば、そのチャンネルも削除。`KICK`で使われている。
+		void 	removeMemberFromChannel(const std::string &channelName, int fd);
 };
 
 #endif

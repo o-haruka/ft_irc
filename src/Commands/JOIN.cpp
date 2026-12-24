@@ -1,5 +1,6 @@
 #include "Server.hpp"
 #include "Channel.hpp"
+#include "Utils.hpp"
 #include <iostream>
 
 /*
@@ -137,7 +138,7 @@ void Server::joinChannel(Client &client, const std::string &channelName, const s
 	}
 
 	// 検索、登録用のキーを小文字に統一
-	const std::string channelKey = toLower(channelName);
+	const std::string channelKey = Utils::toLower(channelName);
 
 	int fd = client.getFd();
 
@@ -272,11 +273,11 @@ void Server::handleJoin(Client &client, const std::vector<std::string> &params)
 
 	// const std::string key = params.size() > 1 ? params[1] : "";
 
-	std::vector<std::string> channels = splitComma(params[0]);
+	std::vector<std::string> channels = Utils::splitComma(params[0]);
 	std::vector<std::string> keys;
 
 	if (params.size() > 1)
-		keys = splitComma(params[1]);
+		keys = Utils::splitComma(params[1]);
 	
 	for (std::size_t i = 0; i < channels.size(); ++i)
 	{

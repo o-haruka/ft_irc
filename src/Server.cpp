@@ -827,13 +827,13 @@ void Server::handleCommand(int fd, const Message& msg) {
     const std::vector<std::string>& params = msg.getParams();
 
     if (cmd == "PASS")
-        handlePass(client, params);
+        Commands::pass(*this, client, params);
     else if (cmd == "NICK")
-        handleNick(client, params);
+        Commands::nick(*this, client, params);
     else if (cmd == "USER")
-        handleUser(client, params);
+        Commands::user(*this, client, params);
     else if (cmd == "QUIT")
-        handleQuit(client, params);
+        Commands::quit(*this, client, params);
     else if(!client.isRegistered()){
         // 登録完了前に他コマンド（JOIN や PRIVMSG 等）が来たら 451 で弾く
         // sendReply(fd, ":ft_irc 451 " + target + " :You have not registered");
@@ -841,7 +841,7 @@ void Server::handleCommand(int fd, const Message& msg) {
         // ! これより下のコマンドは、認証前に使用不可。
     }
     else if (cmd == "PING")
-        handlePing(client, params);
+        Commands::ping(*this, client, params);
     else if (cmd == "PONG"){
         // TODO: 仕様上 PONG への返信は不要（将来タイムアウト監視を入れる際にここで時刻更新）
         // handle_pong();
@@ -853,11 +853,11 @@ void Server::handleCommand(int fd, const Message& msg) {
     else if (cmd == "PART")
         handlePart(client, params);
     else if (cmd == "KICK")
-        handleKick(client, params);
+        Commands::kick(*this, client, params);
     else if (cmd == "INVITE")
-        handleInvite(client, params);
+        Commands::invite(*this, client, params);
     else if (cmd == "TOPIC")
-        handleTopic(client, params);
+        Commands::topic(*this, client, params);
     else if (cmd == "MODE")
         Commands::mode(*this, client, params);
     else

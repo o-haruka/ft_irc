@@ -1,6 +1,8 @@
 
 #include "Server.hpp"
 #include <iostream> // for debugging
+#include "Utils.hpp"
+
 /*
 PART <channel>{,<channel>}[<reason>]
 
@@ -33,7 +35,7 @@ void Server::partChannel(Client &client, const std::string &channelName, const s
 {
 	int fd = client.getFd();
 
-	const std::string channelKey = toLower(channelName);
+	const std::string channelKey = Utils::toLower(channelName);
 
 	std::map<std::string, Channel>::iterator it;
 	it = _channels.find(channelKey);
@@ -108,7 +110,7 @@ void Server::handlePart(Client &client, const std::vector<std::string> &params)
 	}
 
 	// 2. チャンネル名の分割
-	std::vector<std::string>channels = splitComma(params[0]);
+	std::vector<std::string>channels = Utils::splitComma(params[0]);
 
 	// 3. 退出理由の取得
 	const std::string reason = params.size() > 1 ? params[1] : "";

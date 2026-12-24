@@ -1,4 +1,5 @@
 #include "Server.hpp"
+#include "Utils.hpp"
 
 /* Numeric Replyの分類について
 
@@ -79,7 +80,7 @@ void Server::privmsgToChannel(Client &client, const std::string &target, const s
 	int fd = client.getFd();
 
 	// 1. チャンネルの検索
-	const std::string channelKey = toLower(target);
+	const std::string channelKey = Utils::toLower(target);
 
 	std::map<std::string, Channel>::iterator it;
 	it = _channels.find(channelKey);
@@ -145,7 +146,7 @@ void Server::handlePrivmsg(Client &client, const std::vector<std::string> &param
 	}
 
 	// 3. 宛先の分割
-	std::vector<std::string> targets = splitComma(params[0]);
+	std::vector<std::string> targets = Utils::splitComma(params[0]);
 
 	const std::string &text = params[1];
 

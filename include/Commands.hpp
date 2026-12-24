@@ -9,8 +9,15 @@ class Client;
 
 namespace Commands
 {
-	void mode(Server &server, Client &client,
-		const std::vector<std::string> &params);
+	void pass(Server &server, Client &client, const std::vector<std::string> &params);
+	void nick(Server &server, Client &client, const std::vector<std::string> &params);
+	void user(Server &server, Client &client, const std::vector<std::string> &params);
+	void quit(Server &server, Client &client, const std::vector<std::string> &params);
+	void ping(Server &server, Client &client, const std::vector<std::string> &params);
+	void mode(Server &server, Client &client, const std::vector<std::string> &params);
+	void topic(Server &server, Client &client, const std::vector<std::string> &params);
+	void kick(Server &server, Client &client, const std::vector<std::string> &params);
+	void invite(Server &server, const Client &client, const std::vector<std::string> &params);
 }
 
 #endif
