@@ -7,7 +7,9 @@
 
 #include <vector>
 #include <map>
+#include <set>
 #include <string>
+#include <cstddef>
 #include <poll.h>
 #include <netinet/in.h> // sockaddr_in, INADDR_ANY, uint16_t, htons(), htol()
 
@@ -16,9 +18,6 @@
 class Server
 {
 	private:
-		static const std::size_t IRC_LINE_LENGTH = 512;
-		static const std::size_t MAX_MESSAGE_LENGTH = IRC_LINE_LENGTH - 2; // "\r\n" を除いた1行の上限
-		
 		int							_listenFd;
 		int							_nextId;
 		std::string					_password;
@@ -77,31 +76,14 @@ class Server
 
 		void handleCommand(int fd, const Message& msg);
 
-		/*=====================================================
-		* Commands directory
-		*
-		* -handleCommand()から分岐されるコマンド別の認証
-		=======================================================*/
-		// Channel commands - JOIN
-		void handleJoin(Client &client, const std::vector<std::string> &params);
-		void joinChannel(Client &client, const std::string &channelName, const std::string &key);
-		void sendNames(const Client &client, const Channel &channel);
-
-		// Channel commands - PART
-		void handlePart(Client &client, const std::vector<std::string> &params);
-		void partChannel(Client &client, const std::string &channelName, const std::string &reason);
-
-		// Channel commands - PRIVMSG
-		void handlePrivmsg(Client &client, const std::vector<std::string> &params);
-		void privmsgToClient(Client &client, const std::string &target, const std::string &text);
-		void privmsgToChannel(Client &client, const std::string &taregt, const std::string &text);
-
 	public:
+		static const std::size_t IRC_LINE_LENGTH = 512;
+		static const std::size_t MAX_MESSAGE_LENGTH = IRC_LINE_LENGTH - 2; // "\r\n" を除いた1行の上限
+
 		Server(uint16_t port, const std::string &password);
 		~Server();
 
 		void run();
-
 
 		/*=====================================================
 		* Command処理で使用する
@@ -126,9 +108,14 @@ class Server
 
 		//文字列・クライアント検索ヘルパー
 		Client	*findClientByNick(const std::string &nick);
-		Channel	*findChannel(const std::string &name);
+		Client	*findClientByFd(int fd);
+		Channel	*findChannel(const std::string &channelName);
+		Channel	&createChannel(const std::string &channelName);
 		// ◎指定した1つのチャンネルからメンバーを外す。空になれば、そのチャンネルも削除。`KICK`で使われている。
 		void 	removeMemberFromChannel(const std::string &channelName, int fd);
+
+		// debug
+		std::size_t getChannelCount() const;
 };
 
 #endif

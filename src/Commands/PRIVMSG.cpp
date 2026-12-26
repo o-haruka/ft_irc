@@ -1,5 +1,6 @@
 #include "Server.hpp"
 #include "Utils.hpp"
+#include "Commands.hpp"
 
 /* Numeric Replyの分類について
 
@@ -48,117 +49,118 @@ broadcastToChannel()
 
 
 */
-
-void Server::privmsgToClient(Client &client, const std::string &target, const std::string &text)
+namespace
 {
-    // 1. 宛先クライアントの検索
-    Client *recipient = findClientByNick(target);
+	void privmsgToClient(Server &server, Client &client, const std::string &target, const std::string &text)
+	{
+		// 1. 宛先クライアントの検索
+		Client *recipient = server.findClientByNick(target);
 
-    // 2. 宛先が孫愛しない、または登録が完了していない場合
-    if (recipient == NULL || !recipient->isRegistered())
-    {
-        sendReply(
-            client.getFd(),
-            ":ft_irc 401 " + client.getNickname()
-            + " " + target + " :No such nick/channel"
-        );
-        return ;
-    }
+		// 2. 宛先が存在しない、または登録が完了していない場合
+		if (recipient == NULL || !recipient->isRegistered())
+		{
+			server.sendReply(
+				client.getFd(),
+				":ft_irc 401 " + client.getNickname()
+				+ " " + target + " :No such nick/channel"
+			);
+			return ;
+		}
 
-    // 3. PRIVMSGの生成
-    std::string message =
-        ":" + client.getPrefix()
-        + " PRIVMSG " + recipient->getNickname()
-        + " :" + text;
+		// 3. PRIVMSGの生成
+		std::string message =
+			":" + client.getPrefix()
+			+ " PRIVMSG " + recipient->getNickname()
+			+ " :" + text;
 
-    // 4. 宛先クライアントへの配送
-    sendReply(recipient->getFd(), message);
+		// 4. 宛先クライアントへの配送
+		server.sendReply(recipient->getFd(), message);
+	}
+
+	void privmsgToChannel(Server &server, Client &client, const std::string &target, const std::string &text)
+	{
+		int fd = client.getFd();
+
+		// 1. チャンネルの検索
+		Channel *channelFound = server.findChannel(target);
+
+		// 2. チャンネルがあるかどうか確認
+		if (channelFound == NULL)
+		{
+			server.sendReply(
+				fd,
+				":ft_irc 401 " + client.getNickname()
+				+ " " + target + " :No such nick/channel"
+			);
+			return ;
+		}
+
+		Channel &channel = *channelFound;
+
+		// 3. 所属メンバか確認
+		//　外部からのメッセージ送信は常に禁止する
+		if (!channel.hasMember(fd))
+		{
+			server.sendReply(
+				fd,
+				":ft_irc 404 " + client.getNickname()
+				+ " " + channel.getName()
+				+ " :Cannot send to nick/channel"
+			);
+			return ;
+		}
+
+		// 4. PRIVMSGの生成
+		std::string message =
+			":" + client.getPrefix()
+			+ " PRIVMSG " + channel.getName()
+			+ " :" + text;
+
+		// 5. 送信者以外のメンバへ配信をする
+		server.broadcastToChannel(channel, message, fd);
+	}
 }
 
-void Server::privmsgToChannel(Client &client, const std::string &target, const std::string &text)
-{
-	int fd = client.getFd();
-
-	// 1. チャンネルの検索
-	const std::string channelKey = Utils::toLower(target);
-
-	std::map<std::string, Channel>::iterator it;
-	it = _channels.find(channelKey);
-
-	// 2. チャンネルがあるかどうか確認
-	if (it == _channels.end())
+namespace Commands {
+	void privmsg(Server &server, Client &client, const std::vector<std::string> &params)
 	{
-		sendReply(
-			fd,
-			":ft_irc 401 " + client.getNickname()
-			+ " " + target + " :No such nick/channel"
-		);
-		return ;
-	}
+		// 1. 宛先があるか確認
+		if (params.empty() || params[0].empty())
+		{
+			server.sendReply(
+				client.getFd(),
+				":ft_irc 411 " + client.getNickname()
+				+ " :No recipient given (PRIVMSG)"
+			);
+			return ;
+		}
 
-	Channel &channel = it->second;
+		// 2.メッセージ本文の確認をする
+		if (params.size() < 2 || params[1].empty())
+		{
+			server.sendReply(
+				client.getFd(),
+				":ft_irc 412 " + client.getNickname()
+				+ " :No text to send"
+			);
+			return ;
+		}
 
-	// 3. 所属メンバか確認
-	//　外部からのメッセージ送信は常に禁止する
-	if (!channel.hasMember(fd))
-	{
-		sendReply(
-			fd,
-			":ft_irc 404 " + client.getNickname()
-			+ " " + channel.getName()
-			+ " :Cannot send to nick/channel"
-		);
-		return ;
-	}
+		// 3. 宛先の分割
+		std::vector<std::string> targets = Utils::splitComma(params[0]);
 
-	// 4. PRIVMSGの生成
-	std::string message =
-		":" + client.getPrefix()
-		+ " PRIVMSG " + channel.getName()
-		+ " :" + text;
+		const std::string &text = params[1];
 
-	// 5. 送信者以外のメンバへ配信をする
-	broadcastToChannel(channel, message, fd);
-}
-
-void Server::handlePrivmsg(Client &client, const std::vector<std::string> &params)
-{
-	// 1. 宛先があるか確認
-	if (params.empty() || params[0].empty())
-	{
-		sendReply(
-			client.getFd(),
-			":ft_irc 411 " + client.getNickname()
-			+ " :No recipient given (PRIVMSG)"
-		);
-		return ;
-	}
-
-	// 2.メッセージ本文の確認をする
-	if (params.size() < 2 || params[1].empty())
-	{
-		sendReply(
-			client.getFd(),
-			":ft_irc 412 " + client.getNickname()
-			+ " :No text to send"
-		);
-		return ;
-	}
-
-	// 3. 宛先の分割
-	std::vector<std::string> targets = Utils::splitComma(params[0]);
-
-	const std::string &text = params[1];
-
-	// 4. 各宛先への配送
-	for (std::size_t i = 0; i < targets.size(); ++i)
-	{
-		if (targets[i].empty())
-			continue;
-		
-		if (targets[i][0] == '#')
-			privmsgToChannel(client, targets[i], text);
-		else
-			privmsgToClient(client, targets[i], text);
+		// 4. 各宛先への配送
+		for (std::size_t i = 0; i < targets.size(); ++i)
+		{
+			if (targets[i].empty())
+				continue;
+			
+			if (targets[i][0] == '#')
+				privmsgToChannel(server, client, targets[i], text);
+			else
+				privmsgToClient(server, client, targets[i], text);
+		}
 	}
 }
